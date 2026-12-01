@@ -8,6 +8,10 @@ from pydantic import Field, model_validator
 from .common import Contract, NonEmpty, ProjectScoped, TimeInterval, Timestamp
 
 
+class WholeArtifact(Contract):
+    type: Literal["artifact"] = "artifact"
+
+
 class TextSpan(Contract):
     type: Literal["text_span"]
     start: int = Field(ge=0)
@@ -51,7 +55,7 @@ class TimeLocator(Contract):
 
 
 EvidenceLocator = Annotated[
-    TextSpan | PageLocator | RowLocator | EntityLocator | PhotoRegion | TimeLocator,
+    TextSpan | PageLocator | RowLocator | EntityLocator | PhotoRegion | TimeLocator | WholeArtifact,
     Field(discriminator="type"),
 ]
 

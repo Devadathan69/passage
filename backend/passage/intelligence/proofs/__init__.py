@@ -1,10 +1,5 @@
-"""Propose evidence-backed relationships from explicit before and after checks."""
+"""Conditional spatial precedence and proof invalidation."""
 
-from passage.contracts.analysis import DependencyDiscoveryInput, DependencyDiscoveryResult
+from .discovery import discover_dependencies, revalidate_proof
 
-from ..errors import EngineNotImplemented
-
-
-def discover_dependencies(input: DependencyDiscoveryInput) -> DependencyDiscoveryResult:
-    """Propose evidence-backed relationships from explicit before and after checks."""
-    raise EngineNotImplemented("discover_dependencies")
+__all__ = ["discover_dependencies", "revalidate_proof"]

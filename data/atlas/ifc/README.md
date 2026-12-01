@@ -1,5 +1,7 @@
-# Atlas IFC
+# Atlas IFC4 model
 
-Devadathan will place the original, valid single-floor Atlas IFC here. The model will include the receiving area, turn, corridor, relevant rooms and the removable partition. Document the IFC revision and trace all available real GlobalIds to the canonical entities. Large generated mesh bundles belong in artifact storage.
+`atlas.ifc` is a team-authored synthetic single-storey model in metres. Its receiving area connects through a turn to the plant room. A real `IfcRelVoidsElement` cuts a 1.60 m entrance in the permanent wall. A separate planned partition and a movable crate have their own geometry and entity bindings. No route or dependency outcome is stored in the source IFC.
 
-The starter records supply planning dimensions and times. Geometry assets and route validation are pending.
+`model-inputs.json` declares the supported storey, exact GlobalId bindings, independently authored 2.8 m route height limit, start and destination poses and two synthetic permissible intervention windows. Those windows are planning assumptions for the fictional project. The tested importer handles prismatic, single-floor collision geometry and preserves exact tessellated triangles for display. Unresolved identities or unsupported geometry require review.
+
+Rebuild the IFC using `python data/atlas/ifc/author.py` with the intelligence dependencies installed. From the repository root, set `PYTHONPATH` to `backend` and run `python -m benchmarks.workspace --glb var/atlas.glb` to export the same geometry used for planning in glTF 2.0 binary format. Each node includes its canonical UUID and original IFC GlobalId in its node name.

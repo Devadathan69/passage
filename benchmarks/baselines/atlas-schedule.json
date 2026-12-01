@@ -1,0 +1,44 @@
+{
+  "suite": "atlas-schedule/1",
+  "synthetic": true,
+  "independently_blind": false,
+  "calendar": "CONTINUOUS_DAY",
+  "cases": [
+    {
+      "world_version": 0,
+      "schedule_only": {
+        "status": "FEASIBLE_IN_MODEL",
+        "proposed_edges": 0,
+        "finish_utc": "2026-12-18T02:30:00+00:00",
+        "milestones": {},
+        "unresolved": []
+      },
+      "geometry_conditioned": {
+        "status": "FEASIBLE_IN_MODEL",
+        "proposed_edges": 1,
+        "finish_utc": "2026-12-18T02:30:00+00:00",
+        "milestones": {},
+        "unresolved": []
+      }
+    },
+    {
+      "world_version": 1,
+      "schedule_only": {
+        "status": "FEASIBLE_IN_MODEL",
+        "proposed_edges": 0,
+        "finish_utc": "2026-12-23T18:30:00+00:00",
+        "milestones": {},
+        "unresolved": []
+      },
+      "geometry_conditioned": {
+        "status": "INFEASIBLE_IN_MODEL",
+        "proposed_edges": 1,
+        "finish_utc": null,
+        "milestones": {},
+        "unresolved": [
+          "Activity f4fff875-01db-59b2-989a-633552f164a1 cannot meet its fixed date or finish bound."
+        ]
+      }
+    }
+  ]
+}

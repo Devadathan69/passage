@@ -5,7 +5,6 @@ import pytest
 from passage.contracts.snapshot import AnalysisScope
 from passage.intelligence.bim import parse_ifc
 from passage.intelligence.constraints import detect_anomalies
-from passage.intelligence.errors import EngineNotImplemented
 from passage.intelligence.graph import build_graph
 from passage.intelligence.pipeline import run_analysis
 from passage.intelligence.proofs import discover_dependencies
@@ -29,7 +28,9 @@ INTERFACES = [
 
 
 @pytest.mark.parametrize(("engine", "input_name", "output_name"), INTERFACES)
-def test_engine_accepts_typed_input_and_fails_explicitly(engine, input_name, output_name, golden):
+def test_engine_returns_typed_result_for_incomplete_golden_input(
+    engine, input_name, output_name, golden
+):
     signature = get_type_hints(engine)
     assert signature["return"].__name__ == output_name
     model = signature.get("input", signature.get("snapshot"))
@@ -38,6 +39,12 @@ def test_engine_accepts_typed_input_and_fails_explicitly(engine, input_name, out
     args = [payload]
     if engine is run_analysis:
         args.append(AnalysisScope.model_validate(golden["AnalysisScope"]))
-    with pytest.raises(EngineNotImplemented, match=engine.__name__) as error:
-        engine(*args)
-    assert error.value.operation == engine.__name__
+    result = engine(*args)
+    assert isinstance(result, signature["return"])
+    assert (result.project_id, result.world_version) == (payload.project_id, payload.world_version)
+    if engine is plan_move:
+        assert result.status == "INCONCLUSIVE" and not result.poses
+    if engine is discover_dependencies:
+        assert not result.proofs
+    if engine is calibrate_observation:
+        assert result.footprint is None and result.review_status == "REVIEW_REQUIRED"

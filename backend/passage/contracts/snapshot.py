@@ -7,7 +7,12 @@ from pydantic import Field, model_validator
 
 from .common import ProjectScoped, Timestamp, Versioned
 from .evidence import Artifact, EvidenceReference
-from .geometry import EquipmentSpecification, GeometryManifest, ObservationProposal
+from .geometry import (
+    EquipmentSpecification,
+    GeometryManifest,
+    MovementDefinition,
+    ObservationProposal,
+)
 from .schedule import ConstructionActivity, DeliveryEvent, PlannedSiteChange, PurchaseOrderLine
 from .world import Project, SnapshotSourceRecords, WorldVersionRecord
 
@@ -23,6 +28,7 @@ class ProjectSnapshot(ProjectScoped, SnapshotSourceRecords):
     deliveries: list[DeliveryEvent] = Field(default_factory=list)
     planned_site_changes: list[PlannedSiteChange] = Field(default_factory=list)
     observations: list[ObservationProposal] = Field(default_factory=list)
+    movements: list[MovementDefinition] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def check_scope(self) -> "ProjectSnapshot":

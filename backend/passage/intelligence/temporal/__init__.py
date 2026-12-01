@@ -1,10 +1,5 @@
-"""Propagate changes through supported schedule and functional relationships."""
+"""Continuous-day scheduling and hypothetical changes."""
 
-from passage.contracts.analysis import ImpactAnalysisInput, ImpactAnalysisResult
+from .scheduling import analyze_impact, arrival_for, changed_snapshot
 
-from ..errors import EngineNotImplemented
-
-
-def analyze_impact(input: ImpactAnalysisInput) -> ImpactAnalysisResult:
-    """Propagate changes through supported schedule and functional relationships."""
-    raise EngineNotImplemented("analyze_impact")
+__all__ = ["analyze_impact", "arrival_for", "changed_snapshot"]

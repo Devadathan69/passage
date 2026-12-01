@@ -241,6 +241,32 @@
           ],
           "default": null
         },
+        "projected_finish": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Projected Finish"
+        },
+        "projected_start": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Projected Start"
+        },
         "propagation_relationship_ids": {
           "items": {
             "format": "uuid",
@@ -335,11 +361,29 @@
           ],
           "default": null
         },
+        "discovery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DependencyDiscoveryResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "evidence": {
           "items": {
             "$ref": "#/$defs/EvidenceReference"
           },
           "title": "Evidence",
+          "type": "array"
+        },
+        "finding_records": {
+          "items": {
+            "$ref": "#/$defs/AnomalyFinding"
+          },
+          "title": "Finding Records",
           "type": "array"
         },
         "findings": {
@@ -355,6 +399,17 @@
           "default": true,
           "title": "Human Approval Required",
           "type": "boolean"
+        },
+        "impact": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImpactAnalysisResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "limitations": {
           "items": {
@@ -1126,10 +1181,40 @@
           "title": "Entity Hints",
           "type": "array"
         },
+        "maximum_age_s": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maximum Age S"
+        },
+        "maximum_residual_px": {
+          "default": 2.0,
+          "exclusiveMinimum": 0,
+          "title": "Maximum Residual Px",
+          "type": "number"
+        },
         "observed_at": {
           "format": "date-time",
           "title": "Observed At",
           "type": "string"
+        },
+        "obstacle_marker": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObstacleMarker"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "project_id": {
           "format": "uuid",
@@ -2184,6 +2269,7 @@
         "locator": {
           "discriminator": {
             "mapping": {
+              "artifact": "#/$defs/WholeArtifact",
               "entity": "#/$defs/EntityLocator",
               "page": "#/$defs/PageLocator",
               "photo_region": "#/$defs/PhotoRegion",
@@ -2211,6 +2297,9 @@
             },
             {
               "$ref": "#/$defs/TimeLocator"
+            },
+            {
+              "$ref": "#/$defs/WholeArtifact"
             }
           ],
           "title": "Locator"
@@ -2456,6 +2545,13 @@
           ],
           "default": null
         },
+        "meshes": {
+          "items": {
+            "$ref": "#/$defs/TriangleMesh"
+          },
+          "title": "Meshes",
+          "type": "array"
+        },
         "project_id": {
           "format": "uuid",
           "title": "Project Id",
@@ -2499,6 +2595,11 @@
           "default": "XYZ_Z_UP",
           "title": "Axis Convention",
           "type": "string"
+        },
+        "coverage_complete": {
+          "default": false,
+          "title": "Coverage Complete",
+          "type": "boolean"
         },
         "elements": {
           "items": {
@@ -2842,6 +2943,19 @@
         "artifact": {
           "$ref": "#/$defs/Artifact"
         },
+        "declared_complete_storey": {
+          "default": false,
+          "title": "Declared Complete Storey",
+          "type": "boolean"
+        },
+        "entity_bindings": {
+          "additionalProperties": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Entity Bindings",
+          "type": "object"
+        },
         "local_origin": {
           "anyOf": [
             {
@@ -3002,10 +3116,25 @@
           "title": "Milestone Effects",
           "type": "array"
         },
+        "potentially_affected_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Potentially Affected Ids",
+          "type": "array"
+        },
         "project_id": {
           "format": "uuid",
           "title": "Project Id",
           "type": "string"
+        },
+        "schedule": {
+          "items": {
+            "$ref": "#/$defs/ActivityImpact"
+          },
+          "title": "Schedule",
+          "type": "array"
         },
         "schema_version": {
           "const": "1.0",
@@ -3243,6 +3372,19 @@
           "title": "Mesh Node Ids",
           "type": "array"
         },
+        "planning_role": {
+          "default": "UNCLASSIFIED",
+          "enum": [
+            "FLOOR",
+            "OBSTACLE",
+            "EQUIPMENT",
+            "SPACE",
+            "OPENING",
+            "UNCLASSIFIED"
+          ],
+          "title": "Planning Role",
+          "type": "string"
+        },
         "source_placement": {
           "anyOf": [
             {
@@ -3403,6 +3545,13 @@
         "equipment": {
           "$ref": "#/$defs/EquipmentSpecification"
         },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceReference"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
         "floor_holes": {
           "items": {
             "items": {
@@ -3551,6 +3700,32 @@
             }
           ],
           "default": null
+        },
+        "effective_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effective At"
+        },
+        "equipment_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Equipment Id"
         },
         "evidence": {
           "items": {
@@ -3766,6 +3941,88 @@
       "title": "MoveInRequest",
       "type": "object"
     },
+    "MovementDefinition": {
+      "additionalProperties": false,
+      "properties": {
+        "activity_id": {
+          "format": "uuid",
+          "title": "Activity Id",
+          "type": "string"
+        },
+        "equipment_id": {
+          "format": "uuid",
+          "title": "Equipment Id",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "floor_id": {
+          "format": "uuid",
+          "title": "Floor Id",
+          "type": "string"
+        },
+        "resolution_m": {
+          "default": 0.2,
+          "exclusiveMinimum": 0,
+          "title": "Resolution M",
+          "type": "number"
+        },
+        "rotation_step_rad": {
+          "default": 0.2617993877991494,
+          "exclusiveMinimum": 0,
+          "title": "Rotation Step Rad",
+          "type": "number"
+        },
+        "start": {
+          "$ref": "#/$defs/Pose"
+        },
+        "target": {
+          "$ref": "#/$defs/Pose"
+        },
+        "time_limit_s": {
+          "default": 4,
+          "exclusiveMinimum": 0,
+          "title": "Time Limit S",
+          "type": "number"
+        },
+        "uncertainty_margin_m": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Uncertainty Margin M",
+          "type": "number"
+        },
+        "vertical_limit_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vertical Limit M"
+        }
+      },
+      "required": [
+        "activity_id",
+        "equipment_id",
+        "floor_id",
+        "start",
+        "target",
+        "evidence_ids"
+      ],
+      "title": "MovementDefinition",
+      "type": "object"
+    },
     "ObservationProposal": {
       "additionalProperties": false,
       "properties": {
@@ -3891,6 +4148,23 @@
           "default": null,
           "title": "Homography"
         },
+        "image_footprint_px": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Image Footprint Px",
+          "type": "array"
+        },
         "limitations": {
           "items": {
             "type": "string"
@@ -3947,6 +4221,19 @@
           "title": "Schema Version",
           "type": "string"
         },
+        "source_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Sha256"
+        },
         "world_version": {
           "minimum": 0,
           "title": "World Version",
@@ -3965,6 +4252,39 @@
         "evidence"
       ],
       "title": "ObservationProposal",
+      "type": "object"
+    },
+    "ObstacleMarker": {
+      "additionalProperties": false,
+      "properties": {
+        "entity_id": {
+          "format": "uuid",
+          "title": "Entity Id",
+          "type": "string"
+        },
+        "length_m": {
+          "exclusiveMinimum": 0,
+          "title": "Length M",
+          "type": "number"
+        },
+        "marker_id": {
+          "minimum": 0,
+          "title": "Marker Id",
+          "type": "integer"
+        },
+        "width_m": {
+          "exclusiveMinimum": 0,
+          "title": "Width M",
+          "type": "number"
+        }
+      },
+      "required": [
+        "marker_id",
+        "entity_id",
+        "length_m",
+        "width_m"
+      ],
+      "title": "ObstacleMarker",
       "type": "object"
     },
     "OptimizeRecoveryRequest": {
@@ -4037,6 +4357,44 @@
         "page"
       ],
       "title": "PageLocator",
+      "type": "object"
+    },
+    "PermittedChange": {
+      "additionalProperties": false,
+      "properties": {
+        "entity_id": {
+          "format": "uuid",
+          "title": "Entity Id",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "UPDATE_ETA",
+            "RESCHEDULE_ACTIVITY"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "window": {
+          "$ref": "#/$defs/TimeInterval"
+        }
+      },
+      "required": [
+        "entity_id",
+        "kind",
+        "window",
+        "evidence_ids"
+      ],
+      "title": "PermittedChange",
       "type": "object"
     },
     "PhotoRegion": {
@@ -4632,6 +4990,13 @@
           ],
           "default": null
         },
+        "movements": {
+          "items": {
+            "$ref": "#/$defs/MovementDefinition"
+          },
+          "title": "Movements",
+          "type": "array"
+        },
         "observations": {
           "items": {
             "$ref": "#/$defs/ObservationProposal"
@@ -4755,6 +5120,13 @@
           ],
           "default": null,
           "title": "Path Artifact Id"
+        },
+        "poses": {
+          "items": {
+            "$ref": "#/$defs/Pose"
+          },
+          "title": "Poses",
+          "type": "array"
         },
         "world_version": {
           "minimum": 0,
@@ -5030,6 +5402,13 @@
           },
           "minItems": 1,
           "title": "Objective",
+          "type": "array"
+        },
+        "permitted_windows": {
+          "items": {
+            "$ref": "#/$defs/PermittedChange"
+          },
+          "title": "Permitted Windows",
           "type": "array"
         },
         "project_id": {
@@ -5383,6 +5762,107 @@
         "validity"
       ],
       "title": "Relationship",
+      "type": "object"
+    },
+    "ReviewDecisionRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "enum": [
+            "APPROVED",
+            "REJECTED"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "expected_version": {
+          "minimum": 0,
+          "title": "Expected Version",
+          "type": "integer"
+        },
+        "reason": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "target_id": {
+          "format": "uuid",
+          "title": "Target Id",
+          "type": "string"
+        },
+        "target_type": {
+          "enum": [
+            "OBSERVATION",
+            "MATCH",
+            "DEPENDENCY"
+          ],
+          "title": "Target Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target_id",
+        "target_type",
+        "expected_version",
+        "decision",
+        "reason"
+      ],
+      "title": "ReviewDecisionRequest",
+      "type": "object"
+    },
+    "ReviewDecisionResult": {
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "enum": [
+            "APPROVED",
+            "REJECTED"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "event_id": {
+          "format": "uuid",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "target_id": {
+          "format": "uuid",
+          "title": "Target Id",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "target_id",
+        "decision",
+        "event_id"
+      ],
+      "title": "ReviewDecisionResult",
       "type": "object"
     },
     "RootCauseTrace": {
@@ -5867,6 +6347,74 @@
       "title": "TraceRootCauseRequest",
       "type": "object"
     },
+    "TriangleMesh": {
+      "additionalProperties": false,
+      "properties": {
+        "entity_id": {
+          "format": "uuid",
+          "title": "Entity Id",
+          "type": "string"
+        },
+        "node_id": {
+          "minLength": 1,
+          "title": "Node Id",
+          "type": "string"
+        },
+        "triangles": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "minimum": 0,
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "minItems": 1,
+          "title": "Triangles",
+          "type": "array"
+        },
+        "vertices_m": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "minItems": 3,
+          "title": "Vertices M",
+          "type": "array"
+        }
+      },
+      "required": [
+        "node_id",
+        "entity_id",
+        "vertices_m",
+        "triangles"
+      ],
+      "title": "TriangleMesh",
+      "type": "object"
+    },
     "UpdateObservationRequest": {
       "additionalProperties": false,
       "properties": {
@@ -5997,6 +6545,19 @@
         }
       },
       "title": "Versioned",
+      "type": "object"
+    },
+    "WholeArtifact": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "artifact",
+          "default": "artifact",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "title": "WholeArtifact",
       "type": "object"
     },
     "WorldVersionRecord": {

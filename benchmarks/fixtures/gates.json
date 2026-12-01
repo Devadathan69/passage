@@ -1,0 +1,6 @@
+{
+  "synthetic": true,
+  "description": "An isolated 10 by 6 metre rectangular floor split at x=5 by two vertical piers and one centred horizontal passage. All dimensions are in metres. Start and goal share y=3 and yaw zero.",
+  "widths_m": [0.63, 0.84, 1.06, 1.27, 1.49, 1.71, 1.93, 2.15],
+  "equipment": [[1.6,0.50,0.05],[1.8,0.72,0.08],[2.0,0.90,0.10],[2.1,1.08,0.10],[2.3,1.30,0.15],[2.4,1.58,0.18]]
+}

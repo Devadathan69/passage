@@ -1,10 +1,5 @@
-"""Evaluate deterministic constraints and return explainable findings."""
+"""Deterministic constraint findings."""
 
-from passage.contracts.analysis import ConstraintCheckInput, ConstraintCheckResult
+from .checks import detect_anomalies
 
-from ..errors import EngineNotImplemented
-
-
-def detect_anomalies(input: ConstraintCheckInput) -> ConstraintCheckResult:
-    """Evaluate deterministic constraints and return explainable findings."""
-    raise EngineNotImplemented("detect_anomalies")
+__all__ = ["detect_anomalies"]

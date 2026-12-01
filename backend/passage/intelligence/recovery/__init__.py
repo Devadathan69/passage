@@ -1,10 +1,5 @@
-"""Evaluate hypothetical candidates and preserve any unresolved requirements."""
+"""Isolated recovery evaluation."""
 
-from passage.contracts.analysis import RecoveryInput, RecoveryResult
+from .evaluate import evaluate_recovery
 
-from ..errors import EngineNotImplemented
-
-
-def evaluate_recovery(input: RecoveryInput) -> RecoveryResult:
-    """Evaluate hypothetical candidates and preserve any unresolved requirements."""
-    raise EngineNotImplemented("evaluate_recovery")
+__all__ = ["evaluate_recovery"]
