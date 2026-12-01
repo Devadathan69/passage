@@ -22,21 +22,24 @@ def test_liveness_and_readiness_during_database_outage(tmp_path):
 
 def test_project_policy_and_validation_redact_inputs():
     settings = Settings(app_secret="test-local-auth-value", allow_local_project_access=True)
-    client = TestClient(create_app(settings))
-    denied = client.get("/api/v1/projects")
-    assert denied.status_code == 401
-    assert denied.headers["www-authenticate"] == "Bearer"
+    with TestClient(create_app(settings)) as client:
+        denied = client.get("/api/v1/projects")
+        assert denied.status_code == 401
+        assert denied.headers["www-authenticate"] == "Bearer"
 
-    headers = {"Authorization": "Bearer test-local-auth-value"}
-    invalid = client.post("/api/v1/projects", json={"timezone": "private-input"}, headers=headers)
-    assert invalid.status_code == 422
-    error = ErrorResponse.model_validate(invalid.json())
-    assert error.code == "VALIDATION_ERROR"
-    assert error.request_id == invalid.headers["x-request-id"]
-    assert "private-input" not in invalid.text
+        headers = {"Authorization": "Bearer test-local-auth-value"}
+        invalid = client.post(
+            "/api/v1/projects", json={"timezone": "private-input"}, headers=headers
+        )
+        assert invalid.status_code == 422
+        error = ErrorResponse.model_validate(invalid.json())
+        assert error.code == "VALIDATION_ERROR"
+        assert error.request_id == invalid.headers["x-request-id"]
+        assert "private-input" not in invalid.text
 
-    disabled = TestClient(create_app(Settings(app_secret="", allow_local_project_access=False)))
-    assert disabled.get("/api/v1/projects").status_code == 403
+    disabled_app = create_app(Settings(app_secret="", allow_local_project_access=False))
+    with TestClient(disabled_app) as disabled:
+        assert disabled.get("/api/v1/projects").status_code == 403
 
 
 def test_rest_reservations_are_advertised_and_report_unimplemented():
