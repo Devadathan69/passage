@@ -1,11 +1,5 @@
-"""Typed graph projection boundary for NetworkX computation."""
+"""Typed effective-time graph projection."""
 
-from passage.contracts.analysis import GraphProjection
-from passage.contracts.snapshot import ProjectSnapshot
+from .projection import build_graph, schedule_graph
 
-from ..errors import EngineNotImplemented
-
-
-def build_graph(snapshot: ProjectSnapshot) -> GraphProjection:
-    """Project active, typed world records into a directed multigraph."""
-    raise EngineNotImplemented("build_graph")
+__all__ = ["build_graph", "schedule_graph"]

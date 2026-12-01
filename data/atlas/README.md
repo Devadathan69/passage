@@ -9,4 +9,4 @@ All records describe a fictional data-center project. `starter.json` is a versio
 | `sources/supplier-eta-original.eml` | Arrival estimate of 12 December 2026 at 08:00 IST |
 | `sources/supplier-eta-revised.eml` | Revised estimate for 19 December 2026 local time |
 
-UUIDs in the fixture are deterministic. Use canonical tags and aliases to link human-readable references to them. The geometry model is a future asset in [ifc](ifc/README.md), and object-only observations will go in [captures](captures/README.md). Start the application with an empty database and create metadata via the API. Atlas import and durable world-event ingestion belong to M4–M6.
+UUIDs in the fixture are deterministic. The [authored IFC and binding map](ifc/README.md) extend the original source-only snapshot when running the fixture exporter. The [calibration board](captures/README.md) supports object-only observations. Start the live application with an empty database and create metadata via the API. Atlas import and durable event ingestion belong to M4–M6.

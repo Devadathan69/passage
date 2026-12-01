@@ -1,10 +1,5 @@
-"""Propose a reviewable observation from object-only calibrated capture."""
+"""Object-only floor-plane capture."""
 
-from passage.contracts.geometry import CaptureInput, ObservationProposal
+from .calibration import calibrate_observation
 
-from ..errors import EngineNotImplemented
-
-
-def calibrate_observation(input: CaptureInput) -> ObservationProposal:
-    """Propose a reviewable observation from object-only calibrated capture."""
-    raise EngineNotImplemented("calibrate_observation")
+__all__ = ["calibrate_observation"]

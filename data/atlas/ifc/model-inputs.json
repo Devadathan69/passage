@@ -1,0 +1,30 @@
+{
+  "synthetic": true,
+  "revision": 1,
+  "source": "Team-authored geometry and movement inputs in project-local metres.",
+  "storey_global_id": "2xJK8F8dLV6uTgBWGXHV0E",
+  "declared_complete_storey": true,
+  "global_ids": {
+    "CRATE-01": "1LlYOaHM1Okvvp5t2op0By",
+    "FLOOR-01": "30fXUI0sTRTxdNbTXhtOkt",
+    "WALL-PLANT": "0iyjEdT$9MFAHaIqyQpKoM",
+    "PARTITION-01": "32Tiv7omrMqg$CZHS6AHN4",
+    "ASSET-UPS-01": "07pGri5frJXfAVXNIxndpb",
+    "OPENING-01": "1onCXklbLJJgvkMgvNCKEG",
+    "ROOM-RECEIVING": "1KE$WjVzXK5hqbb_yXuP8$",
+    "CORRIDOR-01": "1GP_SsKFDVm9AxJy2z51QF",
+    "TURN-01": "0_vZIMBkTTLgRar1Y$6_6J",
+    "ROOM-ELECTRICAL": "03Ln9etWfQ4f9dPBQphUU9",
+    "ROOM-PLANT": "3kOnbbOK1RYf0TqCI2OwUo"
+  },
+  "movement": {
+    "activity": "MOVE-UPS", "equipment": "ASSET-UPS-01", "floor": "FLOOR-01",
+    "start": {"x_m": 1.6, "y_m": 2, "theta_rad": 0},
+    "target": {"x_m": 7.5, "y_m": 8.5, "theta_rad": 1.5707963267948966},
+    "vertical_limit_m": 2.8
+  },
+  "scenario_bounds": {
+    "expedite": ["2026-12-12T02:30:00Z", "2026-12-13T02:30:00Z"],
+    "postpone_partition": ["2026-12-20T02:30:00Z", "2026-12-23T02:30:00Z"]
+  }
+}

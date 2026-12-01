@@ -98,6 +98,7 @@ class ProofSnapshot(Contract):
     equipment_envelope_version_id: UUID
     outcome: MotionOutcome
     path_artifact_id: UUID | None = None
+    poses: list[Pose] = Field(default_factory=list)
 
 
 class DependencyProof(ProjectScoped):
@@ -131,7 +132,7 @@ class DependencyProof(ProjectScoped):
                     self.before and self.before.outcome == "FEASIBLE_IN_MODEL"
                     and self.after and self.after.outcome == "BLOCKED_IN_MODEL"
                     and self.blocking_geometry_ids and self.alternative_route_coverage
-                    and (self.before.path_artifact_id or self.run.trace_artifact_id)
+                    and (self.before.poses or self.before.path_artifact_id or self.run.trace_artifact_id)
                 ):
                     raise ValueError(
                         "A verified spatial proof requires before and after checks and a trace"
@@ -197,6 +198,8 @@ class ActivityImpact(Contract):
     activity_id: UUID
     baseline: TimeInterval | None = None
     projected: TimeInterval | None = None
+    projected_start: Timestamp | None = None
+    projected_finish: Timestamp | None = None
     finish_delta_s: int | None = None
     total_float_s: int | None = None
     propagation_relationship_ids: list[UUID] = Field(default_factory=list)
@@ -205,6 +208,8 @@ class ActivityImpact(Contract):
 class ImpactAnalysisResult(ProjectScoped):
     status: Literal["FEASIBLE_IN_MODEL", "INFEASIBLE_IN_MODEL", "INCONCLUSIVE", "NOT_IMPLEMENTED"]
     affected_activities: list[ActivityImpact] = Field(default_factory=list)
+    schedule: list[ActivityImpact] = Field(default_factory=list)
+    potentially_affected_ids: list[UUID] = Field(default_factory=list)
     critical_path_ids: list[UUID] = Field(default_factory=list)
     milestone_effects: list[ActivityImpact] = Field(default_factory=list)
     unresolved_constraints: list[str] = Field(default_factory=list)
@@ -222,12 +227,20 @@ class RecoveryScenario(ProjectScoped):
     human_approval_required: Literal[True] = True
 
 
+class PermittedChange(Contract):
+    entity_id: UUID
+    kind: Literal["UPDATE_ETA", "RESCHEDULE_ACTIVITY"]
+    window: TimeInterval
+    evidence_ids: list[UUID] = Field(min_length=1)
+
+
 class RecoveryInput(SnapshotInput):
     scenarios: list[RecoveryScenario] = Field(min_length=1)
     allowed_actions: list[NonEmpty]
     objective: list[NonEmpty] = Field(min_length=1)
     constraints: list[NonEmpty] = Field(default_factory=list)
     time_limit_s: PositiveSI | None = None
+    permitted_windows: list[PermittedChange] = Field(default_factory=list)
 
 
 class RecoveryCandidate(ProjectScoped):
@@ -281,6 +294,9 @@ class AnalysisBundle(ProjectScoped):
     limitations: list[str]
     human_approval_required: Literal[True] = True
     metrics: RunMetrics = Field(default_factory=RunMetrics)
+    finding_records: list[AnomalyFinding] = Field(default_factory=list)
+    discovery: DependencyDiscoveryResult | None = None
+    impact: ImpactAnalysisResult | None = None
 
     @model_validator(mode="after")
     def check_evidence(self) -> "AnalysisBundle":

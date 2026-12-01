@@ -26,10 +26,12 @@ from .evidence import Artifact, EvidenceReference
 Ring = Annotated[list[Point2], Field(min_length=3)]
 MatrixRow = tuple[Coordinate, Coordinate, Coordinate, Coordinate]
 Matrix4 = tuple[MatrixRow, MatrixRow, MatrixRow, MatrixRow]
+VertexIndex = Annotated[int, Field(ge=0)]
 
 
 class MeshElement(Contract):
     entity_id: UUID
+    planning_role: Literal["FLOOR", "OBSTACLE", "EQUIPMENT", "SPACE", "OPENING", "UNCLASSIFIED"] = "UNCLASSIFIED"
     ifc_global_id: NonEmpty | None = None
     mesh_node_ids: list[NonEmpty] = Field(default_factory=list)
     footprint: Ring
@@ -62,6 +64,20 @@ class GeometryManifest(ProjectScoped):
     model_to_world: Matrix4 | None = None
     model_artifact_id: UUID | None = None
     elements: list[MeshElement]
+    coverage_complete: bool = False
+
+
+class TriangleMesh(Contract):
+    node_id: NonEmpty
+    entity_id: UUID
+    vertices_m: list[Point3] = Field(min_length=3)
+    triangles: list[tuple[VertexIndex, VertexIndex, VertexIndex]] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def check_indices(self) -> "TriangleMesh":
+        if any(index >= len(self.vertices_m) for face in self.triangles for index in face):
+            raise ValueError("Mesh triangle references a vertex outside the position buffer")
+        return self
 
 
 class IfcImportInput(ProjectScoped):
@@ -69,6 +85,8 @@ class IfcImportInput(ProjectScoped):
     source_path: Path
     storey_global_id: NonEmpty | None = None
     local_origin: Point3 | None = None
+    entity_bindings: dict[str, UUID] = Field(default_factory=dict)
+    declared_complete_storey: bool = False
 
     @model_validator(mode="after")
     def check_ifc(self) -> "IfcImportInput":
@@ -80,6 +98,7 @@ class IfcImportInput(ProjectScoped):
 class GeometryImportResult(ProjectScoped):
     status: ResultStatus
     manifest: GeometryManifest | None = None
+    meshes: list[TriangleMesh] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
     evidence: list[EvidenceReference] = Field(default_factory=list)
 
@@ -89,12 +108,22 @@ class CalibrationMarker(Contract):
     world_corners_m: tuple[Point2, Point2, Point2, Point2]
 
 
+class ObstacleMarker(Contract):
+    marker_id: int = Field(ge=0)
+    entity_id: UUID
+    length_m: PositiveSI
+    width_m: PositiveSI
+
+
 class CaptureInput(ProjectScoped):
     artifact: Artifact
     source_path: Path
     observed_at: Timestamp
     calibration_markers: list[CalibrationMarker] = Field(min_length=4)
     entity_hints: list[UUID] = Field(default_factory=list)
+    obstacle_marker: ObstacleMarker | None = None
+    maximum_residual_px: PositiveSI = 2.0
+    maximum_age_s: PositiveSI | None = None
 
     @model_validator(mode="after")
     def check_capture(self) -> "CaptureInput":
@@ -110,12 +139,14 @@ class CaptureInput(ProjectScoped):
 class ObservationProposal(ProjectScoped):
     observation_id: UUID
     artifact_id: UUID
+    source_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     observed_at: Timestamp
     recorded_at: Timestamp
     entity_candidates: list[UUID]
     footprint: Ring | None = None
     reprojection_error_px: NonNegativeSI | None = None
     homography: tuple[Point3, Point3, Point3] | None = None
+    image_footprint_px: list[Point2] = Field(default_factory=list)
     review_status: ReviewStatus
     confidence: Confidence | None = None
     evidence: list[EvidenceReference] = Field(min_length=1)
@@ -138,6 +169,20 @@ class Pose(Contract):
     theta_rad: Coordinate
 
 
+class MovementDefinition(Contract):
+    activity_id: UUID
+    equipment_id: UUID
+    floor_id: UUID
+    start: Pose
+    target: Pose
+    vertical_limit_m: PositiveSI | None = None
+    resolution_m: PositiveSI = 0.20
+    rotation_step_rad: PositiveSI = 0.2617993877991494
+    uncertainty_margin_m: NonNegativeSI = 0
+    time_limit_s: PositiveSI = 4
+    evidence_ids: list[UUID] = Field(min_length=1)
+
+
 class MotionPlanningInput(ProjectScoped):
     equipment: EquipmentSpecification
     geometry: GeometryManifest
@@ -151,6 +196,7 @@ class MotionPlanningInput(ProjectScoped):
     resolution_m: PositiveSI
     rotation_step_rad: PositiveSI
     time_limit_s: PositiveSI
+    evidence: list[EvidenceReference] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def check_scope(self) -> "MotionPlanningInput":
@@ -169,6 +215,8 @@ MotionOutcome = Literal[
 
 class MotionPlanningResult(ProjectScoped):
     status: MotionOutcome
+    equipment_id: UUID | None = None
+    effective_at: Timestamp | None = None
     algorithm_version: NonEmpty
     poses: list[Pose] = Field(default_factory=list)
     path_artifact_id: UUID | None = None

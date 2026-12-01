@@ -1,4 +1,4 @@
--r base.lock
+-r intelligence.lock
 iniconfig==2.3.1
 packaging==26.3
 pluggy==1.6.0

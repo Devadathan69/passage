@@ -1,0 +1,597 @@
+{
+  "suite": "analytic-gates/1",
+  "fixture_sha256": "d7ceebf34e5bd1165fcbc5c6a703e40576fd2d0f4a956dbd4a611d5e1351af15",
+  "synthetic": true,
+  "independently_blind": false,
+  "python": "3.11.9",
+  "platform": "Windows",
+  "shapely": "2.1.2",
+  "cases": 48,
+  "correct": 48,
+  "false_feasible": 0,
+  "point_astar_false_feasible": 21,
+  "missing_input_results": [
+    "INCONCLUSIVE",
+    "INCONCLUSIVE"
+  ],
+  "median_planner_ms": 1.067,
+  "p95_planner_ms": 1.238,
+  "results": [
+    {
+      "dimensions_m": [
+        1.6,
+        0.5,
+        0.05
+      ],
+      "opening_m": 0.63,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.967
+    },
+    {
+      "dimensions_m": [
+        1.6,
+        0.5,
+        0.05
+      ],
+      "opening_m": 0.84,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.529
+    },
+    {
+      "dimensions_m": [
+        1.6,
+        0.5,
+        0.05
+      ],
+      "opening_m": 1.06,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.283
+    },
+    {
+      "dimensions_m": [
+        1.6,
+        0.5,
+        0.05
+      ],
+      "opening_m": 1.27,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.132
+    },
+    {
+      "dimensions_m": [
+        1.6,
+        0.5,
+        0.05
+      ],
+      "opening_m": 1.49,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.141
+    },
+    {
+      "dimensions_m": [
+        1.6,
+        0.5,
+        0.05
+      ],
+      "opening_m": 1.71,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.082
+    },
+    {
+      "dimensions_m": [
+        1.6,
+        0.5,
+        0.05
+      ],
+      "opening_m": 1.93,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.124
+    },
+    {
+      "dimensions_m": [
+        1.6,
+        0.5,
+        0.05
+      ],
+      "opening_m": 2.15,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.154
+    },
+    {
+      "dimensions_m": [
+        1.8,
+        0.72,
+        0.08
+      ],
+      "opening_m": 0.63,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.876
+    },
+    {
+      "dimensions_m": [
+        1.8,
+        0.72,
+        0.08
+      ],
+      "opening_m": 0.84,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.822
+    },
+    {
+      "dimensions_m": [
+        1.8,
+        0.72,
+        0.08
+      ],
+      "opening_m": 1.06,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.129
+    },
+    {
+      "dimensions_m": [
+        1.8,
+        0.72,
+        0.08
+      ],
+      "opening_m": 1.27,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.09
+    },
+    {
+      "dimensions_m": [
+        1.8,
+        0.72,
+        0.08
+      ],
+      "opening_m": 1.49,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.131
+    },
+    {
+      "dimensions_m": [
+        1.8,
+        0.72,
+        0.08
+      ],
+      "opening_m": 1.71,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.102
+    },
+    {
+      "dimensions_m": [
+        1.8,
+        0.72,
+        0.08
+      ],
+      "opening_m": 1.93,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.102
+    },
+    {
+      "dimensions_m": [
+        1.8,
+        0.72,
+        0.08
+      ],
+      "opening_m": 2.15,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.089
+    },
+    {
+      "dimensions_m": [
+        2.0,
+        0.9,
+        0.1
+      ],
+      "opening_m": 0.63,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.882
+    },
+    {
+      "dimensions_m": [
+        2.0,
+        0.9,
+        0.1
+      ],
+      "opening_m": 0.84,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.821
+    },
+    {
+      "dimensions_m": [
+        2.0,
+        0.9,
+        0.1
+      ],
+      "opening_m": 1.06,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.82
+    },
+    {
+      "dimensions_m": [
+        2.0,
+        0.9,
+        0.1
+      ],
+      "opening_m": 1.27,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.12
+    },
+    {
+      "dimensions_m": [
+        2.0,
+        0.9,
+        0.1
+      ],
+      "opening_m": 1.49,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.066
+    },
+    {
+      "dimensions_m": [
+        2.0,
+        0.9,
+        0.1
+      ],
+      "opening_m": 1.71,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.094
+    },
+    {
+      "dimensions_m": [
+        2.0,
+        0.9,
+        0.1
+      ],
+      "opening_m": 1.93,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.085
+    },
+    {
+      "dimensions_m": [
+        2.0,
+        0.9,
+        0.1
+      ],
+      "opening_m": 2.15,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.108
+    },
+    {
+      "dimensions_m": [
+        2.1,
+        1.08,
+        0.1
+      ],
+      "opening_m": 0.63,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.002
+    },
+    {
+      "dimensions_m": [
+        2.1,
+        1.08,
+        0.1
+      ],
+      "opening_m": 0.84,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.846
+    },
+    {
+      "dimensions_m": [
+        2.1,
+        1.08,
+        0.1
+      ],
+      "opening_m": 1.06,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.821
+    },
+    {
+      "dimensions_m": [
+        2.1,
+        1.08,
+        0.1
+      ],
+      "opening_m": 1.27,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.826
+    },
+    {
+      "dimensions_m": [
+        2.1,
+        1.08,
+        0.1
+      ],
+      "opening_m": 1.49,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.097
+    },
+    {
+      "dimensions_m": [
+        2.1,
+        1.08,
+        0.1
+      ],
+      "opening_m": 1.71,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.06
+    },
+    {
+      "dimensions_m": [
+        2.1,
+        1.08,
+        0.1
+      ],
+      "opening_m": 1.93,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.08
+    },
+    {
+      "dimensions_m": [
+        2.1,
+        1.08,
+        0.1
+      ],
+      "opening_m": 2.15,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.069
+    },
+    {
+      "dimensions_m": [
+        2.3,
+        1.3,
+        0.15
+      ],
+      "opening_m": 0.63,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.835
+    },
+    {
+      "dimensions_m": [
+        2.3,
+        1.3,
+        0.15
+      ],
+      "opening_m": 0.84,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.814
+    },
+    {
+      "dimensions_m": [
+        2.3,
+        1.3,
+        0.15
+      ],
+      "opening_m": 1.06,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.825
+    },
+    {
+      "dimensions_m": [
+        2.3,
+        1.3,
+        0.15
+      ],
+      "opening_m": 1.27,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.834
+    },
+    {
+      "dimensions_m": [
+        2.3,
+        1.3,
+        0.15
+      ],
+      "opening_m": 1.49,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.807
+    },
+    {
+      "dimensions_m": [
+        2.3,
+        1.3,
+        0.15
+      ],
+      "opening_m": 1.71,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.121
+    },
+    {
+      "dimensions_m": [
+        2.3,
+        1.3,
+        0.15
+      ],
+      "opening_m": 1.93,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.064
+    },
+    {
+      "dimensions_m": [
+        2.3,
+        1.3,
+        0.15
+      ],
+      "opening_m": 2.15,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.08
+    },
+    {
+      "dimensions_m": [
+        2.4,
+        1.58,
+        0.18
+      ],
+      "opening_m": 0.63,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.811
+    },
+    {
+      "dimensions_m": [
+        2.4,
+        1.58,
+        0.18
+      ],
+      "opening_m": 0.84,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.821
+    },
+    {
+      "dimensions_m": [
+        2.4,
+        1.58,
+        0.18
+      ],
+      "opening_m": 1.06,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.854
+    },
+    {
+      "dimensions_m": [
+        2.4,
+        1.58,
+        0.18
+      ],
+      "opening_m": 1.27,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.812
+    },
+    {
+      "dimensions_m": [
+        2.4,
+        1.58,
+        0.18
+      ],
+      "opening_m": 1.49,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.817
+    },
+    {
+      "dimensions_m": [
+        2.4,
+        1.58,
+        0.18
+      ],
+      "opening_m": 1.71,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.835
+    },
+    {
+      "dimensions_m": [
+        2.4,
+        1.58,
+        0.18
+      ],
+      "opening_m": 1.93,
+      "expected": "BLOCKED_IN_MODEL",
+      "actual": "BLOCKED_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 0.817
+    },
+    {
+      "dimensions_m": [
+        2.4,
+        1.58,
+        0.18
+      ],
+      "opening_m": 2.15,
+      "expected": "FEASIBLE_IN_MODEL",
+      "actual": "FEASIBLE_IN_MODEL",
+      "point_astar_found_path": true,
+      "planner_ms": 1.119
+    }
+  ]
+}

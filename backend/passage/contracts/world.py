@@ -22,6 +22,20 @@ from .common import (
 from .evidence import Artifact, EvidenceReference
 
 
+class ReviewDecisionRequest(Versioned):
+    target_id: UUID
+    target_type: Literal["OBSERVATION", "MATCH", "DEPENDENCY"]
+    expected_version: WorldVersion
+    decision: Literal["APPROVED", "REJECTED"]
+    reason: NonEmpty = Field(max_length=2000)
+
+
+class ReviewDecisionResult(ProjectScoped):
+    target_id: UUID
+    decision: Literal["APPROVED", "REJECTED"]
+    event_id: UUID
+
+
 class ProjectCreate(Versioned):
     name: NonEmpty = Field(max_length=120)
     timezone: Timezone = "Asia/Kolkata"

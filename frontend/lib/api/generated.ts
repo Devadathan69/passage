@@ -40,6 +40,8 @@ export type ActivityImpact = {
   "activity_id": string;
   "baseline"?: TimeInterval | null;
   "projected"?: TimeInterval | null;
+  "projected_start"?: string | null;
+  "projected_finish"?: string | null;
   "finish_delta_s"?: number | null;
   "total_float_s"?: number | null;
   "propagation_relationship_ids"?: Array<string>;
@@ -67,6 +69,9 @@ export type AnalysisBundle = {
   "limitations": Array<string>;
   "human_approval_required"?: true;
   "metrics"?: RunMetrics;
+  "finding_records"?: Array<AnomalyFinding>;
+  "discovery"?: DependencyDiscoveryResult | null;
+  "impact"?: ImpactAnalysisResult | null;
 };
 
 export type AnalysisScope = {
@@ -178,6 +183,9 @@ export type CaptureInput = {
   "observed_at": string;
   "calibration_markers": Array<CalibrationMarker>;
   "entity_hints"?: Array<string>;
+  "obstacle_marker"?: ObstacleMarker | null;
+  "maximum_residual_px"?: number;
+  "maximum_age_s"?: number | null;
 };
 
 export type Confidence = {
@@ -338,7 +346,7 @@ export type EvidenceReference = {
   "evidence_id": string;
   "artifact_id": string;
   "source_kind": string;
-  "locator": TextSpan | PageLocator | RowLocator | EntityLocator | PhotoRegion | TimeLocator;
+  "locator": TextSpan | PageLocator | RowLocator | EntityLocator | PhotoRegion | TimeLocator | WholeArtifact;
   "source_version": number;
 };
 
@@ -375,6 +383,7 @@ export type GeometryImportResult = {
   "world_version": number;
   "status": "COMPLETE" | "REVIEW_REQUIRED" | "INCONCLUSIVE" | "NOT_IMPLEMENTED";
   "manifest"?: GeometryManifest | null;
+  "meshes"?: Array<TriangleMesh>;
   "limitations"?: Array<string>;
   "evidence"?: Array<EvidenceReference>;
 };
@@ -393,6 +402,7 @@ export type GeometryManifest = {
   "model_to_world"?: [[number, number, number, number], [number, number, number, number], [number, number, number, number], [number, number, number, number]] | null;
   "model_artifact_id"?: string | null;
   "elements": Array<MeshElement>;
+  "coverage_complete"?: boolean;
 };
 
 export type GetEvidenceRequest = {
@@ -431,6 +441,8 @@ export type IfcImportInput = {
   "source_path": string;
   "storey_global_id"?: string | null;
   "local_origin"?: [number, number, number] | null;
+  "entity_bindings"?: Record<string, string>;
+  "declared_complete_storey"?: boolean;
 };
 
 export type ImpactAnalysisInput = {
@@ -448,6 +460,8 @@ export type ImpactAnalysisResult = {
   "world_version": number;
   "status": "FEASIBLE_IN_MODEL" | "INFEASIBLE_IN_MODEL" | "INCONCLUSIVE" | "NOT_IMPLEMENTED";
   "affected_activities"?: Array<ActivityImpact>;
+  "schedule"?: Array<ActivityImpact>;
+  "potentially_affected_ids"?: Array<string>;
   "critical_path_ids"?: Array<string>;
   "milestone_effects"?: Array<ActivityImpact>;
   "unresolved_constraints"?: Array<string>;
@@ -476,6 +490,7 @@ export type JsonValue = unknown;
 
 export type MeshElement = {
   "entity_id": string;
+  "planning_role"?: "FLOOR" | "OBSTACLE" | "EQUIPMENT" | "SPACE" | "OPENING" | "UNCLASSIFIED";
   "ifc_global_id"?: string | null;
   "mesh_node_ids"?: Array<string>;
   "footprint": Array<[number, number]>;
@@ -505,6 +520,7 @@ export type MotionPlanningInput = {
   "resolution_m": number;
   "rotation_step_rad": number;
   "time_limit_s": number;
+  "evidence"?: Array<EvidenceReference>;
 };
 
 export type MotionPlanningResult = {
@@ -512,6 +528,8 @@ export type MotionPlanningResult = {
   "project_id": string;
   "world_version": number;
   "status": "FEASIBLE_IN_MODEL" | "BLOCKED_IN_MODEL" | "NO_PATH_FOUND" | "INCONCLUSIVE" | "NOT_IMPLEMENTED";
+  "equipment_id"?: string | null;
+  "effective_at"?: string | null;
   "algorithm_version": string;
   "poses"?: Array<Pose>;
   "path_artifact_id"?: string | null;
@@ -540,22 +558,45 @@ export type MoveInRequest = {
   "vertical_limit_m"?: number | null;
 };
 
+export type MovementDefinition = {
+  "activity_id": string;
+  "equipment_id": string;
+  "floor_id": string;
+  "start": Pose;
+  "target": Pose;
+  "vertical_limit_m"?: number | null;
+  "resolution_m"?: number;
+  "rotation_step_rad"?: number;
+  "uncertainty_margin_m"?: number;
+  "time_limit_s"?: number;
+  "evidence_ids": Array<string>;
+};
+
 export type ObservationProposal = {
   "schema_version"?: "1.0";
   "project_id": string;
   "world_version": number;
   "observation_id": string;
   "artifact_id": string;
+  "source_sha256"?: string | null;
   "observed_at": string;
   "recorded_at": string;
   "entity_candidates": Array<string>;
   "footprint"?: Array<[number, number]> | null;
   "reprojection_error_px"?: number | null;
   "homography"?: [[number, number, number], [number, number, number], [number, number, number]] | null;
+  "image_footprint_px"?: Array<[number, number]>;
   "review_status": "UNREVIEWED" | "REVIEW_REQUIRED" | "APPROVED" | "REJECTED";
   "confidence"?: Confidence | null;
   "evidence": Array<EvidenceReference>;
   "limitations"?: Array<string>;
+};
+
+export type ObstacleMarker = {
+  "marker_id": number;
+  "entity_id": string;
+  "length_m": number;
+  "width_m": number;
 };
 
 export type OptimizeRecoveryRequest = {
@@ -570,6 +611,13 @@ export type OptimizeRecoveryRequest = {
 export type PageLocator = {
   "type": "page";
   "page": number;
+};
+
+export type PermittedChange = {
+  "entity_id": string;
+  "kind": "UPDATE_ETA" | "RESCHEDULE_ACTIVITY";
+  "window": TimeInterval;
+  "evidence_ids": Array<string>;
 };
 
 export type PhotoRegion = {
@@ -677,6 +725,7 @@ export type ProjectSnapshot = {
   "deliveries"?: Array<DeliveryEvent>;
   "planned_site_changes"?: Array<PlannedSiteChange>;
   "observations"?: Array<ObservationProposal>;
+  "movements"?: Array<MovementDefinition>;
 };
 
 export type ProjectToolInput = {
@@ -691,6 +740,7 @@ export type ProofSnapshot = {
   "equipment_envelope_version_id": string;
   "outcome": "FEASIBLE_IN_MODEL" | "BLOCKED_IN_MODEL" | "NO_PATH_FOUND" | "INCONCLUSIVE" | "NOT_IMPLEMENTED";
   "path_artifact_id"?: string | null;
+  "poses"?: Array<Pose>;
 };
 
 export type PurchaseOrderLine = {
@@ -739,6 +789,7 @@ export type RecoveryInput = {
   "objective": Array<string>;
   "constraints"?: Array<string>;
   "time_limit_s"?: number | null;
+  "permitted_windows"?: Array<PermittedChange>;
 };
 
 export type RecoveryResult = {
@@ -781,6 +832,24 @@ export type Relationship = {
   "attributes"?: Record<string, JsonValue>;
   "evidence_ids"?: Array<string>;
   "proof_id"?: string | null;
+};
+
+export type ReviewDecisionRequest = {
+  "schema_version"?: "1.0";
+  "target_id": string;
+  "target_type": "OBSERVATION" | "MATCH" | "DEPENDENCY";
+  "expected_version": number;
+  "decision": "APPROVED" | "REJECTED";
+  "reason": string;
+};
+
+export type ReviewDecisionResult = {
+  "schema_version"?: "1.0";
+  "project_id": string;
+  "world_version": number;
+  "target_id": string;
+  "decision": "APPROVED" | "REJECTED";
+  "event_id": string;
 };
 
 export type RootCauseTrace = {
@@ -874,6 +943,13 @@ export type TraceRootCauseRequest = {
   "finding_id": string;
 };
 
+export type TriangleMesh = {
+  "node_id": string;
+  "entity_id": string;
+  "vertices_m": Array<[number, number, number]>;
+  "triangles": Array<[number, number, number]>;
+};
+
 export type UpdateObservationRequest = {
   "schema_version"?: "1.0";
   "project_id": string;
@@ -897,6 +973,10 @@ export type Validity = {
 
 export type Versioned = {
   "schema_version"?: "1.0";
+};
+
+export type WholeArtifact = {
+  "type"?: "artifact";
 };
 
 export type WorldVersionRecord = {

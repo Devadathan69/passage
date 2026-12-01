@@ -1,10 +1,6 @@
-"""Parse validated IFC evidence into normalized geometry and mesh metadata."""
+"""IFC source conversion for the viewer and planner."""
 
-from passage.contracts.geometry import GeometryImportResult, IfcImportInput
+from .glb import glb_bytes
+from .importer import parse_ifc
 
-from ..errors import EngineNotImplemented
-
-
-def parse_ifc(input: IfcImportInput) -> GeometryImportResult:
-    """Parse validated IFC evidence into normalized geometry and mesh metadata."""
-    raise EngineNotImplemented("parse_ifc")
+__all__ = ["glb_bytes", "parse_ifc"]
