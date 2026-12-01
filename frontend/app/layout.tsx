@@ -23,8 +23,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           >
             Skip to content
           </a>
-          <div className="mx-auto grid min-h-screen w-full lg:grid-cols-[16.75rem_minmax(0,1fr)]">
-            <aside className="border-b border-border bg-card lg:border-r lg:border-b-0">
+          <div className="mx-auto grid min-h-screen w-full grid-cols-[minmax(0,1fr)] lg:grid-cols-[16.75rem_minmax(0,1fr)]">
+            <aside className="min-w-0 border-b border-border bg-card lg:border-r lg:border-b-0">
               <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-5 lg:block lg:py-7">
                 <Link className="text-lg font-semibold tracking-[0.18em]" href="/">
                   PASSAGE

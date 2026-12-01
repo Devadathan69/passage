@@ -19,6 +19,8 @@ The task IDs and owners follow [idea.md](idea.md). P0 is the working Round 1 sli
 
 ## Devadathan M R — Frontend, 3D and intelligence
 
+The current implementation, runnable commands and remaining acceptance gates are tracked in [Devadathan's workspace](docs/devadathan.md). The rows below retain the original acceptance criteria.
+
 | ID | Priority | Dependencies | Deliverable and acceptance criteria |
 | --- | --- | --- | --- |
 | D1 | P0 | Shared evidence and trust model | Design user flows, visual identity, desktop twin workspace and mobile capture. Accept when a planner can navigate from an affected asset to its evidence, uncertainty and proposed action. |
