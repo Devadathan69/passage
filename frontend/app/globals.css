@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --background: #0d141c;
+  --foreground: #edf3f7;
+  --card: #15212b;
+  --card-foreground: #edf3f7;
+  --muted: #202e3b;
+  --muted-foreground: #a6b8c4;
+  --primary: #6be0cb;
+  --primary-foreground: #092825;
+  --border: #2d4050;
+  --ring: #6be0cb;
+  --warning: #f3c889;
+  --destructive: #ffa19b;
+  --radius: 0.65rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --radius-lg: var(--radius);
+}
+
+body {
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, "Segoe UI", sans-serif;
+}
+
+::selection {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}

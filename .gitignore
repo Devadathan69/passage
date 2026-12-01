@@ -1,0 +1,62 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.tfstate*
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage*
+htmlcov/
+
+# Node and frontend output
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+*.log
+
+# Local databases, artifacts and generated assets
+var/
+.pgdata/
+data/runtime/
+uploads/
+artifacts/
+generated-assets/
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.glb
+*.gltf
+*.glb.bin
+*.ifc
+!data/atlas/ifc/*.ifc
+
+# Build outputs and scratch files
+build/
+dist/
+tmp/
+temp/
+*.tmp
+*.swp
+*.bundle
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini

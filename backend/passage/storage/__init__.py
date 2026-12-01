@@ -1,0 +1,1 @@
+"""Persistent artifact storage adapters."""

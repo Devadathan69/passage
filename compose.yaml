@@ -1,0 +1,90 @@
+name: passage
+
+x-backend: &backend
+  image: passage-backend:local
+  build:
+    context: ./backend
+    args:
+      PASSAGE_BACKEND_LOCK: ${PASSAGE_BACKEND_LOCK:-base.lock}
+  environment:
+    PASSAGE_DATABASE_URL: ${PASSAGE_COMPOSE_DATABASE_URL:-postgresql+psycopg://passage:passage-local@db:5432/passage}
+    PASSAGE_APP_SECRET: ${PASSAGE_APP_SECRET:-}
+    PASSAGE_ALLOW_LOCAL_PROJECT_ACCESS: ${PASSAGE_ALLOW_LOCAL_PROJECT_ACCESS:-true}
+    PASSAGE_ALLOWED_ORIGINS: '${PASSAGE_ALLOWED_ORIGINS:-["http://localhost:3000","http://127.0.0.1:3000"]}'
+    PASSAGE_PUBLIC_APP_URL: ${PASSAGE_PUBLIC_APP_URL:-http://localhost:3000}
+    PASSAGE_MODEL_PROVIDER: ${PASSAGE_MODEL_PROVIDER:-disabled}
+    PASSAGE_GEMINI_API_KEY: ${PASSAGE_GEMINI_API_KEY:-}
+    PASSAGE_GEMINI_MODEL: ${PASSAGE_GEMINI_MODEL:-}
+    PASSAGE_ARTIFACT_ROOT: /var/lib/passage/artifacts
+    PASSAGE_MCP_HOST: 0.0.0.0
+    PASSAGE_MCP_PORT: "8001"
+    PASSAGE_MCP_ALLOWED_HOSTS: '${PASSAGE_MCP_ALLOWED_HOSTS:-["127.0.0.1:*","localhost:*"]}'
+    PASSAGE_LOG_LEVEL: ${PASSAGE_LOG_LEVEL:-INFO}
+  volumes:
+    - artifacts:/var/lib/passage/artifacts
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${PASSAGE_DB_USER:-passage}
+      POSTGRES_PASSWORD: ${PASSAGE_DB_PASSWORD:-passage-local}
+      POSTGRES_DB: ${PASSAGE_DB_NAME:-passage}
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *backend
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${PASSAGE_API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/readyz', timeout=5)"]
+      interval: 5s
+      timeout: 6s
+      retries: 12
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "passage.worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  mcp:
+    <<: *backend
+    command: ["python", "-m", "passage.mcp", "--transport", "streamable-http"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${PASSAGE_MCP_PORT:-8001}:8001"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://127.0.0.1:8000}
+    depends_on:
+      api:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${PASSAGE_WEB_PORT:-3000}:3000"
+
+volumes:
+  postgres:
+  artifacts:

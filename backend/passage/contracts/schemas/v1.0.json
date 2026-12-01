@@ -1,0 +1,6069 @@
+{
+  "$defs": {
+    "AccessWindowInput": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_s": {
+          "exclusiveMinimum": 0,
+          "title": "Duration S",
+          "type": "number"
+        },
+        "earliest_arrival": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Earliest Arrival"
+        },
+        "equipment_id": {
+          "format": "uuid",
+          "title": "Equipment Id",
+          "type": "string"
+        },
+        "horizon": {
+          "$ref": "#/$defs/TimeInterval"
+        },
+        "prerequisites_ready_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prerequisites Ready At"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/ProjectSnapshot"
+        },
+        "start": {
+          "$ref": "#/$defs/Pose"
+        },
+        "target": {
+          "$ref": "#/$defs/Pose"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "snapshot",
+        "equipment_id",
+        "horizon",
+        "duration_s",
+        "start",
+        "target"
+      ],
+      "title": "AccessWindowInput",
+      "type": "object"
+    },
+    "AccessWindowResult": {
+      "additionalProperties": false,
+      "properties": {
+        "blocking_event_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Blocking Event Ids",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceReference"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "REVIEW_REQUIRED",
+            "INCONCLUSIVE",
+            "NOT_IMPLEMENTED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "windows": {
+          "items": {
+            "$ref": "#/$defs/FeasibleWindow"
+          },
+          "title": "Windows",
+          "type": "array"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "status"
+      ],
+      "title": "AccessWindowResult",
+      "type": "object"
+    },
+    "AccessWindowsRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_s": {
+          "exclusiveMinimum": 0,
+          "title": "Duration S",
+          "type": "number"
+        },
+        "equipment_id": {
+          "format": "uuid",
+          "title": "Equipment Id",
+          "type": "string"
+        },
+        "horizon": {
+          "$ref": "#/$defs/TimeInterval"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "start": {
+          "$ref": "#/$defs/Pose"
+        },
+        "target": {
+          "$ref": "#/$defs/Pose"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "equipment_id",
+        "horizon",
+        "duration_s",
+        "start",
+        "target"
+      ],
+      "title": "AccessWindowsRequest",
+      "type": "object"
+    },
+    "ActivityImpact": {
+      "additionalProperties": false,
+      "properties": {
+        "activity_id": {
+          "format": "uuid",
+          "title": "Activity Id",
+          "type": "string"
+        },
+        "baseline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeInterval"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "finish_delta_s": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finish Delta S"
+        },
+        "projected": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeInterval"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "propagation_relationship_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Propagation Relationship Ids",
+          "type": "array"
+        },
+        "total_float_s": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Total Float S"
+        }
+      },
+      "required": [
+        "activity_id"
+      ],
+      "title": "ActivityImpact",
+      "type": "object"
+    },
+    "AlgorithmRun": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "minLength": 1,
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "algorithm_version": {
+          "minLength": 1,
+          "title": "Algorithm Version",
+          "type": "string"
+        },
+        "duration_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Ms"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "trace_artifact_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trace Artifact Id"
+        }
+      },
+      "required": [
+        "run_id",
+        "algorithm",
+        "algorithm_version"
+      ],
+      "title": "AlgorithmRun",
+      "type": "object"
+    },
+    "AnalysisBundle": {
+      "additionalProperties": false,
+      "properties": {
+        "confidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Confidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceReference"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "findings": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "human_approval_required": {
+          "const": true,
+          "default": true,
+          "title": "Human Approval Required",
+          "type": "boolean"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "metrics": {
+          "$ref": "#/$defs/RunMetrics"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "proof_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Proof Ids",
+          "type": "array"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "REVIEW_REQUIRED",
+            "INCONCLUSIVE",
+            "NOT_IMPLEMENTED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "summary": {
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "run_id",
+        "status",
+        "summary",
+        "limitations"
+      ],
+      "title": "AnalysisBundle",
+      "type": "object"
+    },
+    "AnalysisScope": {
+      "additionalProperties": false,
+      "properties": {
+        "effective_at": {
+          "format": "date-time",
+          "title": "Effective At",
+          "type": "string"
+        },
+        "entity_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Entity Ids",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "scenario_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scenario Id"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "effective_at"
+      ],
+      "title": "AnalysisScope",
+      "type": "object"
+    },
+    "AnalysisToolRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "effective_at": {
+          "format": "date-time",
+          "title": "Effective At",
+          "type": "string"
+        },
+        "entity_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Entity Ids",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "effective_at"
+      ],
+      "title": "AnalysisToolRequest",
+      "type": "object"
+    },
+    "AnalyzeImpactRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/ScenarioChange"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "effective_at": {
+          "format": "date-time",
+          "title": "Effective At",
+          "type": "string"
+        },
+        "entity_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Entity Ids",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "scenario_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scenario Id"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "effective_at"
+      ],
+      "title": "AnalyzeImpactRequest",
+      "type": "object"
+    },
+    "AnomalyFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "actual": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "affected_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Affected Ids",
+          "type": "array"
+        },
+        "category": {
+          "enum": [
+            "SPATIAL",
+            "TEMPORAL",
+            "CONTEXT",
+            "DEPENDENCY",
+            "FUNCTIONAL",
+            "SPECIFICATION",
+            "ALLOCATION",
+            "OBSERVATION",
+            "PROGRESS",
+            "INVENTORY"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
+        "determination": {
+          "enum": [
+            "VIOLATION_IN_MODEL",
+            "CANDIDATE",
+            "REVIEW_REQUIRED"
+          ],
+          "title": "Determination",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceReference"
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "finding_id": {
+          "format": "uuid",
+          "title": "Finding Id",
+          "type": "string"
+        },
+        "human_approval_required": {
+          "const": true,
+          "default": true,
+          "title": "Human Approval Required",
+          "type": "boolean"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "proof_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Proof Ids",
+          "type": "array"
+        },
+        "proposed_action": {
+          "minLength": 1,
+          "title": "Proposed Action",
+          "type": "string"
+        },
+        "required": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "resolution_status": {
+          "enum": [
+            "OPEN",
+            "RESOLVED",
+            "DISMISSED"
+          ],
+          "title": "Resolution Status",
+          "type": "string"
+        },
+        "review_status": {
+          "enum": [
+            "UNREVIEWED",
+            "REVIEW_REQUIRED",
+            "APPROVED",
+            "REJECTED"
+          ],
+          "title": "Review Status",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "INFO",
+            "LOW",
+            "MEDIUM",
+            "HIGH",
+            "CRITICAL"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "summary": {
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "finding_id",
+        "category",
+        "severity",
+        "determination",
+        "affected_ids",
+        "actual",
+        "required",
+        "summary",
+        "proposed_action",
+        "evidence",
+        "review_status",
+        "resolution_status",
+        "confidence",
+        "limitations"
+      ],
+      "title": "AnomalyFinding",
+      "type": "object"
+    },
+    "Artifact": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "format": "uuid",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "derived_from_artifact_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Derived From Artifact Id"
+        },
+        "file_name": {
+          "minLength": 1,
+          "title": "File Name",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "IFC",
+            "GLB",
+            "DOCUMENT",
+            "SCHEDULE",
+            "EMAIL",
+            "PHOTO",
+            "COMPUTATION_TRACE"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "mime_type": {
+          "minLength": 1,
+          "title": "Mime Type",
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "uploaded_at": {
+          "format": "date-time",
+          "title": "Uploaded At",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "artifact_id",
+        "kind",
+        "file_name",
+        "sha256",
+        "mime_type",
+        "size_bytes",
+        "source",
+        "revision",
+        "uploaded_at",
+        "synthetic"
+      ],
+      "title": "Artifact",
+      "type": "object"
+    },
+    "AtlasFixture": {
+      "additionalProperties": false,
+      "properties": {
+        "fixture_id": {
+          "const": "PROJECT-ATLAS",
+          "default": "PROJECT-ATLAS",
+          "title": "Fixture Id",
+          "type": "string"
+        },
+        "incoming_artifacts": {
+          "items": {
+            "$ref": "#/$defs/Artifact"
+          },
+          "title": "Incoming Artifacts",
+          "type": "array"
+        },
+        "incoming_delivery_events": {
+          "items": {
+            "$ref": "#/$defs/DeliveryEvent"
+          },
+          "title": "Incoming Delivery Events",
+          "type": "array"
+        },
+        "incoming_evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceReference"
+          },
+          "title": "Incoming Evidence",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/ProjectSnapshot"
+        },
+        "synthetic": {
+          "const": true,
+          "default": true,
+          "title": "Synthetic",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "snapshot",
+        "incoming_artifacts",
+        "incoming_evidence",
+        "incoming_delivery_events"
+      ],
+      "title": "AtlasFixture",
+      "type": "object"
+    },
+    "BuildTwinRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Artifact Ids",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "storey_global_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Storey Global Id"
+        }
+      },
+      "required": [
+        "project_id",
+        "artifact_ids"
+      ],
+      "title": "BuildTwinRequest",
+      "type": "object"
+    },
+    "CalibrationMarker": {
+      "additionalProperties": false,
+      "properties": {
+        "marker_id": {
+          "minimum": 0,
+          "title": "Marker Id",
+          "type": "integer"
+        },
+        "world_corners_m": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            }
+          ],
+          "title": "World Corners M",
+          "type": "array"
+        }
+      },
+      "required": [
+        "marker_id",
+        "world_corners_m"
+      ],
+      "title": "CalibrationMarker",
+      "type": "object"
+    },
+    "CanonicalEntity": {
+      "additionalProperties": false,
+      "properties": {
+        "aliases": {
+          "items": {
+            "$ref": "#/$defs/EntityAlias"
+          },
+          "title": "Aliases",
+          "type": "array"
+        },
+        "canonical_tag": {
+          "minLength": 1,
+          "title": "Canonical Tag",
+          "type": "string"
+        },
+        "display_name": {
+          "minLength": 1,
+          "title": "Display Name",
+          "type": "string"
+        },
+        "entity_id": {
+          "format": "uuid",
+          "title": "Entity Id",
+          "type": "string"
+        },
+        "lifecycle_status": {
+          "enum": [
+            "ACTIVE",
+            "RETIRED"
+          ],
+          "title": "Lifecycle Status",
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "PROJECT",
+            "STOREY",
+            "SPACE",
+            "ELEMENT",
+            "OPENING",
+            "OBSTACLE",
+            "ASSET",
+            "ORDER_LINE",
+            "DELIVERY",
+            "ACTIVITY",
+            "MILESTONE",
+            "SYSTEM",
+            "REQUIREMENT",
+            "DOCUMENT",
+            "OBSERVATION",
+            "EVENT",
+            "PROOF",
+            "FINDING",
+            "SCENARIO"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "entity_id",
+        "type",
+        "canonical_tag",
+        "display_name",
+        "lifecycle_status"
+      ],
+      "title": "CanonicalEntity",
+      "type": "object"
+    },
+    "CaptureInput": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "$ref": "#/$defs/Artifact"
+        },
+        "calibration_markers": {
+          "items": {
+            "$ref": "#/$defs/CalibrationMarker"
+          },
+          "minItems": 4,
+          "title": "Calibration Markers",
+          "type": "array"
+        },
+        "entity_hints": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Entity Hints",
+          "type": "array"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_path": {
+          "format": "path",
+          "title": "Source Path",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "artifact",
+        "source_path",
+        "observed_at",
+        "calibration_markers"
+      ],
+      "title": "CaptureInput",
+      "type": "object"
+    },
+    "Confidence": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Basis",
+          "type": "array"
+        },
+        "calibrated_probability": {
+          "const": false,
+          "default": false,
+          "title": "Calibrated Probability",
+          "type": "boolean"
+        },
+        "components": {
+          "additionalProperties": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "title": "Components",
+          "type": "object"
+        },
+        "kind": {
+          "const": "evidence_quality_heuristic",
+          "default": "evidence_quality_heuristic",
+          "title": "Kind",
+          "type": "string"
+        },
+        "score": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Score",
+          "type": "number"
+        }
+      },
+      "required": [
+        "score",
+        "basis"
+      ],
+      "title": "Confidence",
+      "type": "object"
+    },
+    "ConstraintCheckInput": {
+      "additionalProperties": false,
+      "properties": {
+        "entity_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Entity Ids",
+          "type": "array"
+        },
+        "motion_results": {
+          "items": {
+            "$ref": "#/$defs/MotionPlanningResult"
+          },
+          "title": "Motion Results",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "proofs": {
+          "items": {
+            "$ref": "#/$defs/DependencyProof"
+          },
+          "title": "Proofs",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/ProjectSnapshot"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "snapshot"
+      ],
+      "title": "ConstraintCheckInput",
+      "type": "object"
+    },
+    "ConstraintCheckResult": {
+      "additionalProperties": false,
+      "properties": {
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/AnomalyFinding"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "REVIEW_REQUIRED",
+            "INCONCLUSIVE",
+            "NOT_IMPLEMENTED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "status"
+      ],
+      "title": "ConstraintCheckResult",
+      "type": "object"
+    },
+    "ConstructionActivity": {
+      "additionalProperties": false,
+      "properties": {
+        "activity_id": {
+          "format": "uuid",
+          "title": "Activity Id",
+          "type": "string"
+        },
+        "baseline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeInterval"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "calendar": {
+          "minLength": 1,
+          "title": "Calendar",
+          "type": "string"
+        },
+        "duration_s": {
+          "minimum": 0,
+          "title": "Duration S",
+          "type": "number"
+        },
+        "earliest_start": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Earliest Start"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "fixed_finish": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fixed Finish"
+        },
+        "fixed_start": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fixed Start"
+        },
+        "latest_finish": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest Finish"
+        },
+        "planned": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeInterval"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "activity_id",
+        "duration_s",
+        "calendar",
+        "evidence_ids"
+      ],
+      "title": "ConstructionActivity",
+      "type": "object"
+    },
+    "DeliveryEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "delivered_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Delivered At"
+        },
+        "event_id": {
+          "format": "uuid",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "expected_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected At"
+        },
+        "expected_interval": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeInterval"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "enum": [
+            "ETA_ESTIMATED",
+            "ETA_REVISED",
+            "DELIVERED"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "order_line_id": {
+          "format": "uuid",
+          "title": "Order Line Id",
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "event_id",
+        "order_line_id",
+        "kind",
+        "recorded_at",
+        "evidence_ids"
+      ],
+      "title": "DeliveryEvent",
+      "type": "object"
+    },
+    "DependencyDiscoveryInput": {
+      "additionalProperties": false,
+      "properties": {
+        "change_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Change Ids",
+          "type": "array"
+        },
+        "movement_activity_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Movement Activity Ids",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/ProjectSnapshot"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "snapshot"
+      ],
+      "title": "DependencyDiscoveryInput",
+      "type": "object"
+    },
+    "DependencyDiscoveryResult": {
+      "additionalProperties": false,
+      "properties": {
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "proofs": {
+          "items": {
+            "$ref": "#/$defs/DependencyProof"
+          },
+          "title": "Proofs",
+          "type": "array"
+        },
+        "proposed_relationships": {
+          "items": {
+            "$ref": "#/$defs/Relationship"
+          },
+          "title": "Proposed Relationships",
+          "type": "array"
+        },
+        "review_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Review Reasons",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "REVIEW_REQUIRED",
+            "INCONCLUSIVE",
+            "NOT_IMPLEMENTED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "status"
+      ],
+      "title": "DependencyDiscoveryResult",
+      "type": "object"
+    },
+    "DependencyProof": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProofSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "alternative_route_coverage": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alternative Route Coverage"
+        },
+        "assumptions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Assumptions",
+          "type": "array"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProofSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "blocking_geometry_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Blocking Geometry Ids",
+          "type": "array"
+        },
+        "conditional_constraint": {
+          "minLength": 1,
+          "title": "Conditional Constraint",
+          "type": "string"
+        },
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceReference"
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "exclusions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Exclusions",
+          "type": "array"
+        },
+        "human_approval_required": {
+          "const": true,
+          "default": true,
+          "title": "Human Approval Required",
+          "type": "boolean"
+        },
+        "invalidation_keys": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Invalidation Keys",
+          "type": "array"
+        },
+        "kind": {
+          "default": "SPATIAL",
+          "enum": [
+            "SPATIAL",
+            "TEMPORAL",
+            "FUNCTIONAL",
+            "PROCUREMENT"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "proof_id": {
+          "format": "uuid",
+          "title": "Proof Id",
+          "type": "string"
+        },
+        "relationship_id": {
+          "format": "uuid",
+          "title": "Relationship Id",
+          "type": "string"
+        },
+        "review_status": {
+          "enum": [
+            "UNREVIEWED",
+            "REVIEW_REQUIRED",
+            "APPROVED",
+            "REJECTED"
+          ],
+          "title": "Review Status",
+          "type": "string"
+        },
+        "rule": {
+          "minLength": 1,
+          "title": "Rule",
+          "type": "string"
+        },
+        "rule_version": {
+          "minLength": 1,
+          "title": "Rule Version",
+          "type": "string"
+        },
+        "run": {
+          "$ref": "#/$defs/AlgorithmRun"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "MODEL_VERIFIED",
+            "CANDIDATE",
+            "INCONCLUSIVE",
+            "STALE",
+            "REJECTED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "supersedes_proof_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Supersedes Proof Id"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "proof_id",
+        "relationship_id",
+        "status",
+        "review_status",
+        "rule",
+        "rule_version",
+        "conditional_constraint",
+        "evidence",
+        "assumptions",
+        "exclusions",
+        "limitations",
+        "confidence",
+        "run",
+        "invalidation_keys"
+      ],
+      "title": "DependencyProof",
+      "type": "object"
+    },
+    "EntityAlias": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "format": "uuid",
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "external_id": {
+          "minLength": 1,
+          "title": "External Id",
+          "type": "string"
+        },
+        "external_system": {
+          "minLength": 1,
+          "title": "External System",
+          "type": "string"
+        },
+        "resolution_status": {
+          "enum": [
+            "CANDIDATE",
+            "EXACT_MATCH",
+            "HUMAN_REVIEWED",
+            "REJECTED"
+          ],
+          "title": "Resolution Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "external_system",
+        "external_id",
+        "evidence_id",
+        "resolution_status"
+      ],
+      "title": "EntityAlias",
+      "type": "object"
+    },
+    "EntityLocator": {
+      "additionalProperties": false,
+      "properties": {
+        "entity_id": {
+          "format": "uuid",
+          "title": "Entity Id",
+          "type": "string"
+        },
+        "ifc_global_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ifc Global Id"
+        },
+        "type": {
+          "const": "entity",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "entity_id"
+      ],
+      "title": "EntityLocator",
+      "type": "object"
+    },
+    "EquipmentSpecification": {
+      "additionalProperties": false,
+      "properties": {
+        "entity_id": {
+          "format": "uuid",
+          "title": "Entity Id",
+          "type": "string"
+        },
+        "envelope_version_id": {
+          "format": "uuid",
+          "title": "Envelope Version Id",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "height_m": {
+          "exclusiveMinimum": 0,
+          "title": "Height M",
+          "type": "number"
+        },
+        "lateral_clearance_m": {
+          "minimum": 0,
+          "title": "Lateral Clearance M",
+          "type": "number"
+        },
+        "length_m": {
+          "exclusiveMinimum": 0,
+          "title": "Length M",
+          "type": "number"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "width_m": {
+          "exclusiveMinimum": 0,
+          "title": "Width M",
+          "type": "number"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "entity_id",
+        "envelope_version_id",
+        "length_m",
+        "width_m",
+        "height_m",
+        "lateral_clearance_m",
+        "evidence_ids"
+      ],
+      "title": "EquipmentSpecification",
+      "type": "object"
+    },
+    "ErrorResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "NOT_IMPLEMENTED",
+            "NOT_FOUND",
+            "VALIDATION_ERROR",
+            "CONFLICT",
+            "UNAUTHORIZED",
+            "FORBIDDEN",
+            "UNAVAILABLE",
+            "INTERNAL_ERROR",
+            "HTTP_ERROR"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "details": {
+          "items": {
+            "$ref": "#/$defs/ValidationIssue"
+          },
+          "title": "Details",
+          "type": "array"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "operation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Operation"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "request_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Request Id"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "const": "ERROR",
+          "default": "ERROR",
+          "title": "Status",
+          "type": "string"
+        },
+        "world_version": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "World Version"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ErrorResponse",
+      "type": "object"
+    },
+    "EvidenceLookup": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Artifact"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "proof": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DependencyProof"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version"
+      ],
+      "title": "EvidenceLookup",
+      "type": "object"
+    },
+    "EvidenceReference": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "format": "uuid",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "evidence_id": {
+          "format": "uuid",
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "locator": {
+          "discriminator": {
+            "mapping": {
+              "entity": "#/$defs/EntityLocator",
+              "page": "#/$defs/PageLocator",
+              "photo_region": "#/$defs/PhotoRegion",
+              "row": "#/$defs/RowLocator",
+              "text_span": "#/$defs/TextSpan",
+              "time_interval": "#/$defs/TimeLocator"
+            },
+            "propertyName": "type"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TextSpan"
+            },
+            {
+              "$ref": "#/$defs/PageLocator"
+            },
+            {
+              "$ref": "#/$defs/RowLocator"
+            },
+            {
+              "$ref": "#/$defs/EntityLocator"
+            },
+            {
+              "$ref": "#/$defs/PhotoRegion"
+            },
+            {
+              "$ref": "#/$defs/TimeLocator"
+            }
+          ],
+          "title": "Locator"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_kind": {
+          "minLength": 1,
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "source_version": {
+          "minimum": 1,
+          "title": "Source Version",
+          "type": "integer"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "evidence_id",
+        "artifact_id",
+        "source_kind",
+        "locator",
+        "source_version"
+      ],
+      "title": "EvidenceReference",
+      "type": "object"
+    },
+    "Fact": {
+      "additionalProperties": false,
+      "properties": {
+        "entity_id": {
+          "format": "uuid",
+          "title": "Entity Id",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "fact_id": {
+          "format": "uuid",
+          "title": "Fact Id",
+          "type": "string"
+        },
+        "field": {
+          "minLength": 1,
+          "title": "Field",
+          "type": "string"
+        },
+        "layer": {
+          "enum": [
+            "BASELINE",
+            "PLANNED",
+            "OBSERVED",
+            "INFERRED",
+            "HYPOTHETICAL"
+          ],
+          "title": "Layer",
+          "type": "string"
+        },
+        "normalized_si_value": {
+          "$ref": "#/$defs/JsonValue",
+          "default": null
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "raw_value": {
+          "$ref": "#/$defs/JsonValue",
+          "default": null
+        },
+        "review_status": {
+          "enum": [
+            "UNREVIEWED",
+            "REVIEW_REQUIRED",
+            "APPROVED",
+            "REJECTED"
+          ],
+          "title": "Review Status",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "si_unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Si Unit"
+        },
+        "source_unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Unit"
+        },
+        "status": {
+          "enum": [
+            "RECORDED",
+            "OBSERVED",
+            "EXTRACTED_CANDIDATE",
+            "INFERRED",
+            "HUMAN_REVIEWED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "validity": {
+          "$ref": "#/$defs/Validity"
+        },
+        "value": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "fact_id",
+        "entity_id",
+        "field",
+        "value",
+        "layer",
+        "status",
+        "review_status",
+        "validity",
+        "evidence_ids"
+      ],
+      "title": "Fact",
+      "type": "object"
+    },
+    "FeasibleWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "earliest_start": {
+          "format": "date-time",
+          "title": "Earliest Start",
+          "type": "string"
+        },
+        "interval": {
+          "$ref": "#/$defs/TimeInterval"
+        },
+        "latest_finish": {
+          "format": "date-time",
+          "title": "Latest Finish",
+          "type": "string"
+        },
+        "latest_start": {
+          "format": "date-time",
+          "title": "Latest Start",
+          "type": "string"
+        },
+        "path_artifact_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path Artifact Id"
+        }
+      },
+      "required": [
+        "interval",
+        "earliest_start",
+        "latest_start",
+        "latest_finish"
+      ],
+      "title": "FeasibleWindow",
+      "type": "object"
+    },
+    "GeometryImportResult": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceReference"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "manifest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GeometryManifest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "REVIEW_REQUIRED",
+            "INCONCLUSIVE",
+            "NOT_IMPLEMENTED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "status"
+      ],
+      "title": "GeometryImportResult",
+      "type": "object"
+    },
+    "GeometryManifest": {
+      "additionalProperties": false,
+      "properties": {
+        "axis_convention": {
+          "const": "XYZ_Z_UP",
+          "default": "XYZ_Z_UP",
+          "title": "Axis Convention",
+          "type": "string"
+        },
+        "elements": {
+          "items": {
+            "$ref": "#/$defs/MeshElement"
+          },
+          "title": "Elements",
+          "type": "array"
+        },
+        "geometry_version_id": {
+          "format": "uuid",
+          "title": "Geometry Version Id",
+          "type": "string"
+        },
+        "local_origin": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Local Origin",
+          "type": "array"
+        },
+        "model_artifact_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Artifact Id"
+        },
+        "model_id": {
+          "format": "uuid",
+          "title": "Model Id",
+          "type": "string"
+        },
+        "model_to_world": {
+          "anyOf": [
+            {
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model To World"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "render_transform": {
+          "const": "x,z,-y",
+          "default": "x,z,-y",
+          "title": "Render Transform",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_unit": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Unit"
+        },
+        "units": {
+          "const": "m",
+          "default": "m",
+          "title": "Units",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "model_id",
+        "geometry_version_id",
+        "local_origin",
+        "elements"
+      ],
+      "title": "GeometryManifest",
+      "type": "object"
+    },
+    "GetEvidenceRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "evidence",
+            "proof"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "reference_id": {
+          "format": "uuid",
+          "title": "Reference Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "reference_id",
+        "kind"
+      ],
+      "title": "GetEvidenceRequest",
+      "type": "object"
+    },
+    "GetJobStatusRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "job_id": {
+          "format": "uuid",
+          "title": "Job Id",
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "job_id"
+      ],
+      "title": "GetJobStatusRequest",
+      "type": "object"
+    },
+    "GraphProjection": {
+      "additionalProperties": false,
+      "properties": {
+        "effective_at": {
+          "format": "date-time",
+          "title": "Effective At",
+          "type": "string"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "node_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Node Ids",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "relationships": {
+          "items": {
+            "$ref": "#/$defs/Relationship"
+          },
+          "title": "Relationships",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "effective_at",
+        "node_ids",
+        "relationships"
+      ],
+      "title": "GraphProjection",
+      "type": "object"
+    },
+    "HealthResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "ready"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "HealthResponse",
+      "type": "object"
+    },
+    "IfcImportInput": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "$ref": "#/$defs/Artifact"
+        },
+        "local_origin": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Local Origin"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_path": {
+          "format": "path",
+          "title": "Source Path",
+          "type": "string"
+        },
+        "storey_global_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Storey Global Id"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "artifact",
+        "source_path"
+      ],
+      "title": "IfcImportInput",
+      "type": "object"
+    },
+    "ImpactAnalysisInput": {
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/ScenarioChange"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "proposed_relationships": {
+          "items": {
+            "$ref": "#/$defs/Relationship"
+          },
+          "title": "Proposed Relationships",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/ProjectSnapshot"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "snapshot"
+      ],
+      "title": "ImpactAnalysisInput",
+      "type": "object"
+    },
+    "ImpactAnalysisResult": {
+      "additionalProperties": false,
+      "properties": {
+        "affected_activities": {
+          "items": {
+            "$ref": "#/$defs/ActivityImpact"
+          },
+          "title": "Affected Activities",
+          "type": "array"
+        },
+        "assumptions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Assumptions",
+          "type": "array"
+        },
+        "critical_path_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Critical Path Ids",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceReference"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "milestone_effects": {
+          "items": {
+            "$ref": "#/$defs/ActivityImpact"
+          },
+          "title": "Milestone Effects",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "FEASIBLE_IN_MODEL",
+            "INFEASIBLE_IN_MODEL",
+            "INCONCLUSIVE",
+            "NOT_IMPLEMENTED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "unresolved_constraints": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unresolved Constraints",
+          "type": "array"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "status"
+      ],
+      "title": "ImpactAnalysisResult",
+      "type": "object"
+    },
+    "JobStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt_count": {
+          "minimum": 0,
+          "title": "Attempt Count",
+          "type": "integer"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorResponse"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "job_id": {
+          "format": "uuid",
+          "title": "Job Id",
+          "type": "string"
+        },
+        "operation": {
+          "minLength": 1,
+          "title": "Operation",
+          "type": "string"
+        },
+        "progress": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Progress"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "result_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Result Id"
+        },
+        "retry_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retry At"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "QUEUED",
+            "RUNNING",
+            "WAITING_FOR_REVIEW",
+            "SUCCEEDED",
+            "FAILED_RETRYABLE",
+            "FAILED_FINAL"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "job_id",
+        "operation",
+        "status",
+        "attempt_count",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "JobStatus",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "MeshElement": {
+      "additionalProperties": false,
+      "properties": {
+        "entity_id": {
+          "format": "uuid",
+          "title": "Entity Id",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "footprint": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "minItems": 3,
+          "title": "Footprint",
+          "type": "array"
+        },
+        "holes": {
+          "items": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "minItems": 3,
+            "type": "array"
+          },
+          "title": "Holes",
+          "type": "array"
+        },
+        "ifc_global_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ifc Global Id"
+        },
+        "mesh_node_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Mesh Node Ids",
+          "type": "array"
+        },
+        "source_placement": {
+          "anyOf": [
+            {
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Placement"
+        },
+        "state": {
+          "enum": [
+            "BASELINE",
+            "PLANNED",
+            "OBSERVED",
+            "INFERRED",
+            "HYPOTHETICAL"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "valid_from": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Valid From"
+        },
+        "valid_to": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Valid To"
+        },
+        "z_max": {
+          "title": "Z Max",
+          "type": "number"
+        },
+        "z_min": {
+          "title": "Z Min",
+          "type": "number"
+        }
+      },
+      "required": [
+        "entity_id",
+        "footprint",
+        "z_min",
+        "z_max",
+        "state",
+        "evidence_ids"
+      ],
+      "title": "MeshElement",
+      "type": "object"
+    },
+    "MotionPlanningInput": {
+      "additionalProperties": false,
+      "properties": {
+        "effective_at": {
+          "format": "date-time",
+          "title": "Effective At",
+          "type": "string"
+        },
+        "equipment": {
+          "$ref": "#/$defs/EquipmentSpecification"
+        },
+        "floor_holes": {
+          "items": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "minItems": 3,
+            "type": "array"
+          },
+          "title": "Floor Holes",
+          "type": "array"
+        },
+        "geometry": {
+          "$ref": "#/$defs/GeometryManifest"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "resolution_m": {
+          "exclusiveMinimum": 0,
+          "title": "Resolution M",
+          "type": "number"
+        },
+        "rotation_step_rad": {
+          "exclusiveMinimum": 0,
+          "title": "Rotation Step Rad",
+          "type": "number"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "start": {
+          "$ref": "#/$defs/Pose"
+        },
+        "target": {
+          "$ref": "#/$defs/Pose"
+        },
+        "time_limit_s": {
+          "exclusiveMinimum": 0,
+          "title": "Time Limit S",
+          "type": "number"
+        },
+        "traversable_floor": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "minItems": 3,
+          "title": "Traversable Floor",
+          "type": "array"
+        },
+        "uncertainty_margin_m": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Uncertainty Margin M",
+          "type": "number"
+        },
+        "vertical_limit_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vertical Limit M"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "equipment",
+        "geometry",
+        "effective_at",
+        "start",
+        "target",
+        "traversable_floor",
+        "resolution_m",
+        "rotation_step_rad",
+        "time_limit_s"
+      ],
+      "title": "MotionPlanningInput",
+      "type": "object"
+    },
+    "MotionPlanningResult": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm_version": {
+          "minLength": 1,
+          "title": "Algorithm Version",
+          "type": "string"
+        },
+        "assumptions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Assumptions",
+          "type": "array"
+        },
+        "blocking_geometry_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Blocking Geometry Ids",
+          "type": "array"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Confidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceReference"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "explored_domain": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Explored Domain"
+        },
+        "human_approval_required": {
+          "const": true,
+          "default": true,
+          "title": "Human Approval Required",
+          "type": "boolean"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "minimum_clearance_m": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minimum Clearance M"
+        },
+        "path_artifact_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path Artifact Id"
+        },
+        "poses": {
+          "items": {
+            "$ref": "#/$defs/Pose"
+          },
+          "title": "Poses",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "resolution_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolution M"
+        },
+        "rotation_step_rad": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rotation Step Rad"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "FEASIBLE_IN_MODEL",
+            "BLOCKED_IN_MODEL",
+            "NO_PATH_FOUND",
+            "INCONCLUSIVE",
+            "NOT_IMPLEMENTED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "uncertainty_margin_m": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uncertainty Margin M"
+        },
+        "validation_tolerance_m": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Validation Tolerance M"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "status",
+        "algorithm_version"
+      ],
+      "title": "MotionPlanningResult",
+      "type": "object"
+    },
+    "MoveInRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "effective_at": {
+          "format": "date-time",
+          "title": "Effective At",
+          "type": "string"
+        },
+        "equipment_id": {
+          "format": "uuid",
+          "title": "Equipment Id",
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "start": {
+          "$ref": "#/$defs/Pose"
+        },
+        "target": {
+          "$ref": "#/$defs/Pose"
+        },
+        "vertical_limit_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vertical Limit M"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "equipment_id",
+        "start",
+        "target",
+        "effective_at"
+      ],
+      "title": "MoveInRequest",
+      "type": "object"
+    },
+    "ObservationProposal": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "format": "uuid",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Confidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "entity_candidates": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Entity Candidates",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceReference"
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "footprint": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Footprint"
+        },
+        "homography": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Homography"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "observation_id": {
+          "format": "uuid",
+          "title": "Observation Id",
+          "type": "string"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "reprojection_error_px": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reprojection Error Px"
+        },
+        "review_status": {
+          "enum": [
+            "UNREVIEWED",
+            "REVIEW_REQUIRED",
+            "APPROVED",
+            "REJECTED"
+          ],
+          "title": "Review Status",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "observation_id",
+        "artifact_id",
+        "observed_at",
+        "recorded_at",
+        "entity_candidates",
+        "review_status",
+        "evidence"
+      ],
+      "title": "ObservationProposal",
+      "type": "object"
+    },
+    "OptimizeRecoveryRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed_actions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Actions",
+          "type": "array"
+        },
+        "constraints": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Constraints",
+          "type": "object"
+        },
+        "objective": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Objective",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "scenario_id": {
+          "format": "uuid",
+          "title": "Scenario Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "scenario_id",
+        "allowed_actions",
+        "objective"
+      ],
+      "title": "OptimizeRecoveryRequest",
+      "type": "object"
+    },
+    "PageLocator": {
+      "additionalProperties": false,
+      "properties": {
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "type": {
+          "const": "page",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "page"
+      ],
+      "title": "PageLocator",
+      "type": "object"
+    },
+    "PhotoRegion": {
+      "additionalProperties": false,
+      "properties": {
+        "height_px": {
+          "exclusiveMinimum": 0,
+          "title": "Height Px",
+          "type": "integer"
+        },
+        "type": {
+          "const": "photo_region",
+          "title": "Type",
+          "type": "string"
+        },
+        "width_px": {
+          "exclusiveMinimum": 0,
+          "title": "Width Px",
+          "type": "integer"
+        },
+        "x_px": {
+          "minimum": 0,
+          "title": "X Px",
+          "type": "integer"
+        },
+        "y_px": {
+          "minimum": 0,
+          "title": "Y Px",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "x_px",
+        "y_px",
+        "width_px",
+        "height_px"
+      ],
+      "title": "PhotoRegion",
+      "type": "object"
+    },
+    "PlannedSiteChange": {
+      "additionalProperties": false,
+      "properties": {
+        "activity_id": {
+          "format": "uuid",
+          "title": "Activity Id",
+          "type": "string"
+        },
+        "change_id": {
+          "format": "uuid",
+          "title": "Change Id",
+          "type": "string"
+        },
+        "effective_at": {
+          "format": "date-time",
+          "title": "Effective At",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "geometry_entity_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Geometry Entity Ids",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "ADD_PARTITION",
+            "REMOVE_OBSTACLE",
+            "INSTALL_EQUIPMENT",
+            "CHANGE_OPENING"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "opening_after_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Opening After M"
+        },
+        "opening_before_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Opening Before M"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "change_id",
+        "activity_id",
+        "effective_at",
+        "kind",
+        "geometry_entity_ids",
+        "evidence_ids"
+      ],
+      "title": "PlannedSiteChange",
+      "type": "object"
+    },
+    "Pose": {
+      "additionalProperties": false,
+      "properties": {
+        "theta_rad": {
+          "title": "Theta Rad",
+          "type": "number"
+        },
+        "x_m": {
+          "title": "X M",
+          "type": "number"
+        },
+        "y_m": {
+          "title": "Y M",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x_m",
+        "y_m",
+        "theta_rad"
+      ],
+      "title": "Pose",
+      "type": "object"
+    },
+    "Project": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "model_unit": {
+          "const": "m",
+          "default": "m",
+          "title": "Model Unit",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "origin": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Origin",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "timezone": {
+          "minLength": 1,
+          "title": "Timezone",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "name",
+        "timezone",
+        "origin",
+        "synthetic",
+        "created_at"
+      ],
+      "title": "Project",
+      "type": "object"
+    },
+    "ProjectCreate": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "origin": {
+          "default": [
+            0,
+            0,
+            0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Origin",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "synthetic": {
+          "default": true,
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "timezone": {
+          "default": "Asia/Kolkata",
+          "minLength": 1,
+          "title": "Timezone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "ProjectCreate",
+      "type": "object"
+    },
+    "ProjectEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "effective_at": {
+          "format": "date-time",
+          "title": "Effective At",
+          "type": "string"
+        },
+        "event_id": {
+          "format": "uuid",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "idempotency_key": {
+          "minLength": 1,
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "kind": {
+          "minLength": 1,
+          "title": "Kind",
+          "type": "string"
+        },
+        "layer": {
+          "enum": [
+            "BASELINE",
+            "PLANNED",
+            "OBSERVED",
+            "INFERRED",
+            "HYPOTHETICAL"
+          ],
+          "title": "Layer",
+          "type": "string"
+        },
+        "payload": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Payload",
+          "type": "object"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "event_id",
+        "sequence",
+        "kind",
+        "effective_at",
+        "recorded_at",
+        "source",
+        "layer",
+        "payload",
+        "idempotency_key"
+      ],
+      "title": "ProjectEvent",
+      "type": "object"
+    },
+    "ProjectList": {
+      "additionalProperties": false,
+      "properties": {
+        "next_offset": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Offset"
+        },
+        "projects": {
+          "items": {
+            "$ref": "#/$defs/Project"
+          },
+          "title": "Projects",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "projects"
+      ],
+      "title": "ProjectList",
+      "type": "object"
+    },
+    "ProjectLookupResult": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorResponse"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "project": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Project"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "FOUND",
+            "ERROR"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "world_version": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "World Version"
+        }
+      },
+      "required": [
+        "project_id",
+        "status"
+      ],
+      "title": "ProjectLookupResult",
+      "type": "object"
+    },
+    "ProjectScoped": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version"
+      ],
+      "title": "ProjectScoped",
+      "type": "object"
+    },
+    "ProjectSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "activities": {
+          "items": {
+            "$ref": "#/$defs/ConstructionActivity"
+          },
+          "title": "Activities",
+          "type": "array"
+        },
+        "artifacts": {
+          "items": {
+            "$ref": "#/$defs/Artifact"
+          },
+          "title": "Artifacts",
+          "type": "array"
+        },
+        "deliveries": {
+          "items": {
+            "$ref": "#/$defs/DeliveryEvent"
+          },
+          "title": "Deliveries",
+          "type": "array"
+        },
+        "effective_at": {
+          "format": "date-time",
+          "title": "Effective At",
+          "type": "string"
+        },
+        "entities": {
+          "items": {
+            "$ref": "#/$defs/CanonicalEntity"
+          },
+          "title": "Entities",
+          "type": "array"
+        },
+        "equipment": {
+          "items": {
+            "$ref": "#/$defs/EquipmentSpecification"
+          },
+          "title": "Equipment",
+          "type": "array"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/ProjectEvent"
+          },
+          "title": "Events",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceReference"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "facts": {
+          "items": {
+            "$ref": "#/$defs/Fact"
+          },
+          "title": "Facts",
+          "type": "array"
+        },
+        "geometry": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GeometryManifest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "observations": {
+          "items": {
+            "$ref": "#/$defs/ObservationProposal"
+          },
+          "title": "Observations",
+          "type": "array"
+        },
+        "order_lines": {
+          "items": {
+            "$ref": "#/$defs/PurchaseOrderLine"
+          },
+          "title": "Order Lines",
+          "type": "array"
+        },
+        "planned_site_changes": {
+          "items": {
+            "$ref": "#/$defs/PlannedSiteChange"
+          },
+          "title": "Planned Site Changes",
+          "type": "array"
+        },
+        "project": {
+          "$ref": "#/$defs/Project"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "relationships": {
+          "items": {
+            "$ref": "#/$defs/Relationship"
+          },
+          "title": "Relationships",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "version": {
+          "$ref": "#/$defs/WorldVersionRecord"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "project",
+        "version",
+        "effective_at"
+      ],
+      "title": "ProjectSnapshot",
+      "type": "object"
+    },
+    "ProjectToolInput": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "title": "ProjectToolInput",
+      "type": "object"
+    },
+    "ProofSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "effective_at": {
+          "format": "date-time",
+          "title": "Effective At",
+          "type": "string"
+        },
+        "equipment_envelope_version_id": {
+          "format": "uuid",
+          "title": "Equipment Envelope Version Id",
+          "type": "string"
+        },
+        "geometry_version_id": {
+          "format": "uuid",
+          "title": "Geometry Version Id",
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "FEASIBLE_IN_MODEL",
+            "BLOCKED_IN_MODEL",
+            "NO_PATH_FOUND",
+            "INCONCLUSIVE",
+            "NOT_IMPLEMENTED"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "path_artifact_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path Artifact Id"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "world_version",
+        "effective_at",
+        "geometry_version_id",
+        "equipment_envelope_version_id",
+        "outcome"
+      ],
+      "title": "ProofSnapshot",
+      "type": "object"
+    },
+    "PurchaseOrderLine": {
+      "additionalProperties": false,
+      "properties": {
+        "equipment_id": {
+          "format": "uuid",
+          "title": "Equipment Id",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "line_reference": {
+          "minLength": 1,
+          "title": "Line Reference",
+          "type": "string"
+        },
+        "order_line_id": {
+          "format": "uuid",
+          "title": "Order Line Id",
+          "type": "string"
+        },
+        "order_reference": {
+          "minLength": 1,
+          "title": "Order Reference",
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "quantity": {
+          "exclusiveMinimum": 0,
+          "title": "Quantity",
+          "type": "integer"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "supplier": {
+          "minLength": 1,
+          "title": "Supplier",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "order_line_id",
+        "order_reference",
+        "line_reference",
+        "equipment_id",
+        "supplier",
+        "quantity",
+        "evidence_ids"
+      ],
+      "title": "PurchaseOrderLine",
+      "type": "object"
+    },
+    "QueryTwinRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "effective_at": {
+          "format": "date-time",
+          "title": "Effective At",
+          "type": "string"
+        },
+        "entity_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Entity Ids",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "effective_at"
+      ],
+      "title": "QueryTwinRequest",
+      "type": "object"
+    },
+    "RecoveryCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "cost_currency": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Currency"
+        },
+        "estimated_intervention_cost": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Estimated Intervention Cost"
+        },
+        "impact": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImpactAnalysisResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "motion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MotionPlanningResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "rank": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rank"
+        },
+        "required_approvals": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Required Approvals",
+          "type": "array"
+        },
+        "scenario_id": {
+          "format": "uuid",
+          "title": "Scenario Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "MODEL_VERIFIED",
+            "INFEASIBLE",
+            "UNRESOLVED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "unresolved_requirements": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unresolved Requirements",
+          "type": "array"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "scenario_id",
+        "status"
+      ],
+      "title": "RecoveryCandidate",
+      "type": "object"
+    },
+    "RecoveryInput": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed_actions": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Allowed Actions",
+          "type": "array"
+        },
+        "constraints": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Constraints",
+          "type": "array"
+        },
+        "objective": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Objective",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "scenarios": {
+          "items": {
+            "$ref": "#/$defs/RecoveryScenario"
+          },
+          "minItems": 1,
+          "title": "Scenarios",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/ProjectSnapshot"
+        },
+        "time_limit_s": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Time Limit S"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "snapshot",
+        "scenarios",
+        "allowed_actions",
+        "objective"
+      ],
+      "title": "RecoveryInput",
+      "type": "object"
+    },
+    "RecoveryResult": {
+      "additionalProperties": false,
+      "properties": {
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/RecoveryCandidate"
+          },
+          "title": "Candidates",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "objective": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Objective",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "solver_status": {
+          "anyOf": [
+            {
+              "enum": [
+                "OPTIMAL",
+                "FEASIBLE",
+                "INFEASIBLE",
+                "UNKNOWN"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Solver Status"
+        },
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "REVIEW_REQUIRED",
+            "INCONCLUSIVE",
+            "NOT_IMPLEMENTED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "time_limit_s": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Time Limit S"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "status"
+      ],
+      "title": "RecoveryResult",
+      "type": "object"
+    },
+    "RecoveryScenario": {
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/ScenarioChange"
+          },
+          "minItems": 1,
+          "title": "Changes",
+          "type": "array"
+        },
+        "human_approval_required": {
+          "const": true,
+          "default": true,
+          "title": "Human Approval Required",
+          "type": "boolean"
+        },
+        "layer": {
+          "const": "HYPOTHETICAL",
+          "default": "HYPOTHETICAL",
+          "title": "Layer",
+          "type": "string"
+        },
+        "parent_version": {
+          "minimum": 0,
+          "title": "Parent Version",
+          "type": "integer"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "review_status": {
+          "enum": [
+            "UNREVIEWED",
+            "REVIEW_REQUIRED",
+            "APPROVED",
+            "REJECTED"
+          ],
+          "title": "Review Status",
+          "type": "string"
+        },
+        "scenario_id": {
+          "format": "uuid",
+          "title": "Scenario Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "scenario_id",
+        "parent_version",
+        "changes",
+        "review_status"
+      ],
+      "title": "RecoveryScenario",
+      "type": "object"
+    },
+    "Relationship": {
+      "additionalProperties": false,
+      "properties": {
+        "attributes": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Attributes",
+          "type": "object"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "layer": {
+          "enum": [
+            "BASELINE",
+            "PLANNED",
+            "OBSERVED",
+            "INFERRED",
+            "HYPOTHETICAL"
+          ],
+          "title": "Layer",
+          "type": "string"
+        },
+        "origin": {
+          "minLength": 1,
+          "title": "Origin",
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "proof_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Proof Id"
+        },
+        "relationship_id": {
+          "format": "uuid",
+          "title": "Relationship Id",
+          "type": "string"
+        },
+        "review_status": {
+          "enum": [
+            "UNREVIEWED",
+            "REVIEW_REQUIRED",
+            "APPROVED",
+            "REJECTED"
+          ],
+          "title": "Review Status",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_id": {
+          "format": "uuid",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "RECORDED",
+            "OBSERVED",
+            "EXTRACTED_CANDIDATE",
+            "INFERRED",
+            "HUMAN_REVIEWED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "target_id": {
+          "format": "uuid",
+          "title": "Target Id",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "LOCATED_IN",
+            "PART_OF",
+            "HAS_OPENING",
+            "ORDERED_AS",
+            "EXPECTED_BY",
+            "ASSIGNED_TO",
+            "PRODUCES_STATE",
+            "PRECEDES",
+            "REQUIRES",
+            "CONNECTS_TO",
+            "OBSERVED_AS",
+            "SUPPORTED_BY",
+            "CONTRADICTS",
+            "DERIVED_FROM",
+            "INVALIDATES"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "validity": {
+          "$ref": "#/$defs/Validity"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "relationship_id",
+        "source_id",
+        "target_id",
+        "type",
+        "layer",
+        "status",
+        "review_status",
+        "origin",
+        "validity"
+      ],
+      "title": "Relationship",
+      "type": "object"
+    },
+    "RootCauseTrace": {
+      "additionalProperties": false,
+      "properties": {
+        "event_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Event Ids",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceReference"
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "finding_id": {
+          "format": "uuid",
+          "title": "Finding Id",
+          "type": "string"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "relationships": {
+          "items": {
+            "$ref": "#/$defs/Relationship"
+          },
+          "title": "Relationships",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "finding_id",
+        "event_ids",
+        "relationships",
+        "evidence",
+        "limitations"
+      ],
+      "title": "RootCauseTrace",
+      "type": "object"
+    },
+    "RowLocator": {
+      "additionalProperties": false,
+      "properties": {
+        "row": {
+          "minimum": 1,
+          "title": "Row",
+          "type": "integer"
+        },
+        "sheet": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sheet"
+        },
+        "type": {
+          "const": "row",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "row"
+      ],
+      "title": "RowLocator",
+      "type": "object"
+    },
+    "RunMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Ms"
+        },
+        "estimated_model_cost_usd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Estimated Model Cost Usd"
+        },
+        "model_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Id"
+        }
+      },
+      "title": "RunMetrics",
+      "type": "object"
+    },
+    "ScenarioChange": {
+      "additionalProperties": false,
+      "properties": {
+        "entity_id": {
+          "format": "uuid",
+          "title": "Entity Id",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "UPDATE_ETA",
+            "RESCHEDULE_ACTIVITY",
+            "CHANGE_GEOMETRY",
+            "SELECT_ROUTE"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "parameters": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Parameters",
+          "type": "object"
+        }
+      },
+      "required": [
+        "entity_id",
+        "kind",
+        "parameters"
+      ],
+      "title": "ScenarioChange",
+      "type": "object"
+    },
+    "ScenarioEvaluation": {
+      "additionalProperties": false,
+      "properties": {
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "route_results": {
+          "items": {
+            "$ref": "#/$defs/MotionPlanningResult"
+          },
+          "title": "Route Results",
+          "type": "array"
+        },
+        "scenario": {
+          "$ref": "#/$defs/RecoveryScenario"
+        },
+        "schedule_result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImpactAnalysisResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "scenario",
+        "route_results",
+        "limitations"
+      ],
+      "title": "ScenarioEvaluation",
+      "type": "object"
+    },
+    "SimulateChangeRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/ScenarioChange"
+          },
+          "minItems": 1,
+          "title": "Changes",
+          "type": "array"
+        },
+        "parent_version": {
+          "minimum": 0,
+          "title": "Parent Version",
+          "type": "integer"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "parent_version",
+        "changes"
+      ],
+      "title": "SimulateChangeRequest",
+      "type": "object"
+    },
+    "SnapshotInput": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/ProjectSnapshot"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "snapshot"
+      ],
+      "title": "SnapshotInput",
+      "type": "object"
+    },
+    "SnapshotSourceRecords": {
+      "additionalProperties": false,
+      "properties": {
+        "artifacts": {
+          "items": {
+            "$ref": "#/$defs/Artifact"
+          },
+          "title": "Artifacts",
+          "type": "array"
+        },
+        "entities": {
+          "items": {
+            "$ref": "#/$defs/CanonicalEntity"
+          },
+          "title": "Entities",
+          "type": "array"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/ProjectEvent"
+          },
+          "title": "Events",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceReference"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "facts": {
+          "items": {
+            "$ref": "#/$defs/Fact"
+          },
+          "title": "Facts",
+          "type": "array"
+        },
+        "relationships": {
+          "items": {
+            "$ref": "#/$defs/Relationship"
+          },
+          "title": "Relationships",
+          "type": "array"
+        }
+      },
+      "title": "SnapshotSourceRecords",
+      "type": "object"
+    },
+    "SnapshotToolInput": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version"
+      ],
+      "title": "SnapshotToolInput",
+      "type": "object"
+    },
+    "TextSpan": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "exclusiveMinimum": 0,
+          "title": "End",
+          "type": "integer"
+        },
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "type": {
+          "const": "text_span",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "start",
+        "end"
+      ],
+      "title": "TextSpan",
+      "type": "object"
+    },
+    "TimeInterval": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "format": "date-time",
+          "title": "End",
+          "type": "string"
+        },
+        "start": {
+          "format": "date-time",
+          "title": "Start",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "TimeInterval",
+      "type": "object"
+    },
+    "TimeLocator": {
+      "additionalProperties": false,
+      "properties": {
+        "interval": {
+          "$ref": "#/$defs/TimeInterval"
+        },
+        "type": {
+          "const": "time_interval",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "interval"
+      ],
+      "title": "TimeLocator",
+      "type": "object"
+    },
+    "TraceRootCauseRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "finding_id": {
+          "format": "uuid",
+          "title": "Finding Id",
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "finding_id"
+      ],
+      "title": "TraceRootCauseRequest",
+      "type": "object"
+    },
+    "UpdateObservationRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "format": "uuid",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "calibration_markers": {
+          "items": {
+            "$ref": "#/$defs/CalibrationMarker"
+          },
+          "minItems": 4,
+          "title": "Calibration Markers",
+          "type": "array"
+        },
+        "entity_hints": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Entity Hints",
+          "type": "array"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "artifact_id",
+        "observed_at",
+        "calibration_markers"
+      ],
+      "title": "UpdateObservationRequest",
+      "type": "object"
+    },
+    "ValidationIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "path": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "title": "Path",
+          "type": "array"
+        }
+      },
+      "required": [
+        "path",
+        "code"
+      ],
+      "title": "ValidationIssue",
+      "type": "object"
+    },
+    "Validity": {
+      "additionalProperties": false,
+      "properties": {
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "valid_from": {
+          "format": "date-time",
+          "title": "Valid From",
+          "type": "string"
+        },
+        "valid_to": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Valid To"
+        }
+      },
+      "required": [
+        "valid_from",
+        "recorded_at"
+      ],
+      "title": "Validity",
+      "type": "object"
+    },
+    "Versioned": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "title": "Versioned",
+      "type": "object"
+    },
+    "WorldVersionRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_revisions": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "propertyNames": {
+            "format": "uuid"
+          },
+          "title": "Artifact Revisions",
+          "type": "object"
+        },
+        "event_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Event Ids",
+          "type": "array"
+        },
+        "parent_version": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Version"
+        },
+        "project_id": {
+          "format": "uuid",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "world_version": {
+          "minimum": 0,
+          "title": "World Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "world_version",
+        "recorded_at"
+      ],
+      "title": "WorldVersionRecord",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PASSAGE contracts v1.0"
+}

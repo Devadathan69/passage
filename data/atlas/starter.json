@@ -1,0 +1,673 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "PROJECT-ATLAS",
+  "synthetic": true,
+  "snapshot": {
+    "schema_version": "1.0",
+    "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+    "world_version": 0,
+    "project": {
+      "schema_version": "1.0",
+      "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+      "world_version": 0,
+      "name": "Project Atlas",
+      "timezone": "Asia/Kolkata",
+      "model_unit": "m",
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "synthetic": true,
+      "created_at": "2026-12-01T09:30:00Z"
+    },
+    "effective_at": "2026-12-01T09:30:00Z",
+    "geometry": null,
+    "entities": [
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "entity_id": "13f37503-79b9-57cc-894b-6e079dc56942",
+        "type": "ASSET",
+        "canonical_tag": "ASSET-UPS-01",
+        "display_name": "Packaged UPS cabinet",
+        "lifecycle_status": "ACTIVE",
+        "aliases": [
+          {
+            "external_system": "atlas_procurement",
+            "external_id": "ASSET-UPS-01",
+            "evidence_id": "65a18915-e50f-50c2-b2f1-2f50a638903b",
+            "resolution_status": "EXACT_MATCH"
+          }
+        ]
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "entity_id": "a520fbda-3114-57a1-89df-ce21dad47cff",
+        "type": "ORDER_LINE",
+        "canonical_tag": "PO-042-L3",
+        "display_name": "UPS order line",
+        "lifecycle_status": "ACTIVE",
+        "aliases": []
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "entity_id": "845ef2bc-cb69-5568-94a1-5191a524f8c0",
+        "type": "STOREY",
+        "canonical_tag": "LEVEL-ATLAS-01",
+        "display_name": "Atlas single floor",
+        "lifecycle_status": "ACTIVE",
+        "aliases": []
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "entity_id": "08ba1bd8-d4ae-5165-81b3-27e07bd7b0cc",
+        "type": "SPACE",
+        "canonical_tag": "ROOM-RECEIVING",
+        "display_name": "Receiving area",
+        "lifecycle_status": "ACTIVE",
+        "aliases": []
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "entity_id": "c360c9df-16f9-5174-b4c1-06d566883a49",
+        "type": "SPACE",
+        "canonical_tag": "CORRIDOR-01",
+        "display_name": "Receiving corridor",
+        "lifecycle_status": "ACTIVE",
+        "aliases": []
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "entity_id": "2118bb42-1333-5b0a-8955-277bd4aa4007",
+        "type": "SPACE",
+        "canonical_tag": "TURN-01",
+        "display_name": "Corridor turn",
+        "lifecycle_status": "ACTIVE",
+        "aliases": []
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "entity_id": "6c6f24bb-5282-548d-9965-5899e01cf4e7",
+        "type": "SPACE",
+        "canonical_tag": "ROOM-ELECTRICAL",
+        "display_name": "Electrical room",
+        "lifecycle_status": "ACTIVE",
+        "aliases": []
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "entity_id": "8d31b46e-a7c7-5da1-9806-adec371fed1a",
+        "type": "SPACE",
+        "canonical_tag": "ROOM-PLANT",
+        "display_name": "Plant room",
+        "lifecycle_status": "ACTIVE",
+        "aliases": []
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "entity_id": "ada266e0-4332-577d-a20f-e16b610c22ba",
+        "type": "ELEMENT",
+        "canonical_tag": "PARTITION-01",
+        "display_name": "Removable access partition",
+        "lifecycle_status": "ACTIVE",
+        "aliases": []
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "entity_id": "3fe4bc49-2086-50ff-8e57-0a7e182761ae",
+        "type": "OPENING",
+        "canonical_tag": "OPENING-01",
+        "display_name": "Planned plant room opening",
+        "lifecycle_status": "ACTIVE",
+        "aliases": []
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "entity_id": "1b81695e-3826-5461-9b4b-9a726c724340",
+        "type": "ACTIVITY",
+        "canonical_tag": "MOVE-UPS",
+        "display_name": "Move UPS into plant room",
+        "lifecycle_status": "ACTIVE",
+        "aliases": []
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "entity_id": "f4fff875-01db-59b2-989a-633552f164a1",
+        "type": "ACTIVITY",
+        "canonical_tag": "CLOSE-PARTITION",
+        "display_name": "Install access partition",
+        "lifecycle_status": "ACTIVE",
+        "aliases": []
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "entity_id": "8f754c08-a707-5934-9cf9-cccead4e6de8",
+        "type": "ACTIVITY",
+        "canonical_tag": "INSTALL-UPS",
+        "display_name": "Install UPS",
+        "lifecycle_status": "ACTIVE",
+        "aliases": []
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "entity_id": "b5ec689d-1287-5d4a-87b1-feb1cdc2b929",
+        "type": "ACTIVITY",
+        "canonical_tag": "COMMISSION-UPS",
+        "display_name": "Commission UPS",
+        "lifecycle_status": "ACTIVE",
+        "aliases": []
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "entity_id": "3dc3cc70-7562-52d3-abbc-cb283dc1bea3",
+        "type": "ACTIVITY",
+        "canonical_tag": "TEST-UPS-SYSTEM",
+        "display_name": "Functional UPS system testing",
+        "lifecycle_status": "ACTIVE",
+        "aliases": []
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "entity_id": "80cdb925-2160-5816-a028-93b9f6339288",
+        "type": "SYSTEM",
+        "canonical_tag": "UPS-SYSTEM",
+        "display_name": "UPS system",
+        "lifecycle_status": "ACTIVE",
+        "aliases": []
+      }
+    ],
+    "activities": [
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "activity_id": "1b81695e-3826-5461-9b4b-9a726c724340",
+        "duration_s": 86400,
+        "calendar": "CONTINUOUS_DAY",
+        "baseline": {
+          "start": "2026-12-12T02:30:00Z",
+          "end": "2026-12-13T02:30:00Z"
+        },
+        "planned": {
+          "start": "2026-12-12T02:30:00Z",
+          "end": "2026-12-13T02:30:00Z"
+        },
+        "evidence_ids": [
+          "1d052462-bd89-5972-b84d-8e0d3262eefe"
+        ]
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "activity_id": "f4fff875-01db-59b2-989a-633552f164a1",
+        "duration_s": 14400,
+        "calendar": "CONTINUOUS_DAY",
+        "baseline": {
+          "start": "2026-12-14T02:30:00Z",
+          "end": "2026-12-14T06:30:00Z"
+        },
+        "planned": {
+          "start": "2026-12-14T02:30:00Z",
+          "end": "2026-12-14T06:30:00Z"
+        },
+        "evidence_ids": [
+          "1d052462-bd89-5972-b84d-8e0d3262eefe"
+        ]
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "activity_id": "8f754c08-a707-5934-9cf9-cccead4e6de8",
+        "duration_s": 86400,
+        "calendar": "CONTINUOUS_DAY",
+        "baseline": {
+          "start": "2026-12-13T02:30:00Z",
+          "end": "2026-12-14T02:30:00Z"
+        },
+        "planned": {
+          "start": "2026-12-13T02:30:00Z",
+          "end": "2026-12-14T02:30:00Z"
+        },
+        "evidence_ids": [
+          "1d052462-bd89-5972-b84d-8e0d3262eefe"
+        ]
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "activity_id": "b5ec689d-1287-5d4a-87b1-feb1cdc2b929",
+        "duration_s": 86400,
+        "calendar": "CONTINUOUS_DAY",
+        "baseline": {
+          "start": "2026-12-15T02:30:00Z",
+          "end": "2026-12-16T02:30:00Z"
+        },
+        "planned": {
+          "start": "2026-12-15T02:30:00Z",
+          "end": "2026-12-16T02:30:00Z"
+        },
+        "evidence_ids": [
+          "1d052462-bd89-5972-b84d-8e0d3262eefe"
+        ]
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "activity_id": "3dc3cc70-7562-52d3-abbc-cb283dc1bea3",
+        "duration_s": 86400,
+        "calendar": "CONTINUOUS_DAY",
+        "baseline": {
+          "start": "2026-12-17T02:30:00Z",
+          "end": "2026-12-18T02:30:00Z"
+        },
+        "planned": {
+          "start": "2026-12-17T02:30:00Z",
+          "end": "2026-12-18T02:30:00Z"
+        },
+        "evidence_ids": [
+          "1d052462-bd89-5972-b84d-8e0d3262eefe"
+        ]
+      }
+    ],
+    "equipment": [
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "entity_id": "13f37503-79b9-57cc-894b-6e079dc56942",
+        "envelope_version_id": "13f67e15-00e0-5ce4-9038-7599349679fb",
+        "length_m": 2.0,
+        "width_m": 1.2,
+        "height_m": 2.1,
+        "lateral_clearance_m": 0.1,
+        "evidence_ids": [
+          "1d052462-bd89-5972-b84d-8e0d3262eefe"
+        ]
+      }
+    ],
+    "order_lines": [
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "order_line_id": "a520fbda-3114-57a1-89df-ce21dad47cff",
+        "order_reference": "PO-042",
+        "line_reference": "PO-042-L3",
+        "equipment_id": "13f37503-79b9-57cc-894b-6e079dc56942",
+        "supplier": "Atlas Fixture Supplier",
+        "quantity": 1,
+        "evidence_ids": [
+          "65a18915-e50f-50c2-b2f1-2f50a638903b"
+        ]
+      }
+    ],
+    "deliveries": [
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "event_id": "2afd868e-f76c-5533-b38c-7e1eed342228",
+        "order_line_id": "a520fbda-3114-57a1-89df-ce21dad47cff",
+        "kind": "ETA_ESTIMATED",
+        "recorded_at": "2026-12-01T05:30:00Z",
+        "expected_at": "2026-12-12T02:30:00Z",
+        "evidence_ids": [
+          "328e9ef1-a117-5e5c-a8a3-c03d81913d58"
+        ]
+      }
+    ],
+    "planned_site_changes": [
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "change_id": "acf94e09-4da9-531d-a6ac-ca984e29d2a5",
+        "activity_id": "f4fff875-01db-59b2-989a-633552f164a1",
+        "effective_at": "2026-12-14T02:30:00Z",
+        "kind": "ADD_PARTITION",
+        "geometry_entity_ids": [
+          "ada266e0-4332-577d-a20f-e16b610c22ba",
+          "3fe4bc49-2086-50ff-8e57-0a7e182761ae"
+        ],
+        "opening_before_m": 1.6,
+        "opening_after_m": 0.9,
+        "evidence_ids": [
+          "1d052462-bd89-5972-b84d-8e0d3262eefe"
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "relationship_id": "512f3830-2e73-5f6e-a245-a7fccc8feb39",
+        "source_id": "13f37503-79b9-57cc-894b-6e079dc56942",
+        "target_id": "a520fbda-3114-57a1-89df-ce21dad47cff",
+        "type": "ORDERED_AS",
+        "layer": "BASELINE",
+        "status": "RECORDED",
+        "review_status": "UNREVIEWED",
+        "origin": "Atlas synthetic source",
+        "validity": {
+          "valid_from": "2026-12-01T09:30:00Z",
+          "recorded_at": "2026-12-01T09:30:00Z"
+        },
+        "evidence_ids": [
+          "65a18915-e50f-50c2-b2f1-2f50a638903b"
+        ]
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "relationship_id": "c5baa7da-2b22-5f20-a8a1-b5242578378f",
+        "source_id": "13f37503-79b9-57cc-894b-6e079dc56942",
+        "target_id": "8d31b46e-a7c7-5da1-9806-adec371fed1a",
+        "type": "ASSIGNED_TO",
+        "layer": "BASELINE",
+        "status": "RECORDED",
+        "review_status": "UNREVIEWED",
+        "origin": "Atlas synthetic source",
+        "validity": {
+          "valid_from": "2026-12-01T09:30:00Z",
+          "recorded_at": "2026-12-01T09:30:00Z"
+        },
+        "evidence_ids": [
+          "1d052462-bd89-5972-b84d-8e0d3262eefe"
+        ]
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "relationship_id": "797d86d1-28d7-5976-9e83-75241345e6f7",
+        "source_id": "1b81695e-3826-5461-9b4b-9a726c724340",
+        "target_id": "8f754c08-a707-5934-9cf9-cccead4e6de8",
+        "type": "PRECEDES",
+        "layer": "BASELINE",
+        "status": "RECORDED",
+        "review_status": "UNREVIEWED",
+        "origin": "Atlas synthetic source",
+        "validity": {
+          "valid_from": "2026-12-01T09:30:00Z",
+          "recorded_at": "2026-12-01T09:30:00Z"
+        },
+        "evidence_ids": [
+          "1d052462-bd89-5972-b84d-8e0d3262eefe"
+        ]
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "relationship_id": "9c0ce78b-209a-54cf-af90-94e0e4203132",
+        "source_id": "8f754c08-a707-5934-9cf9-cccead4e6de8",
+        "target_id": "b5ec689d-1287-5d4a-87b1-feb1cdc2b929",
+        "type": "PRECEDES",
+        "layer": "BASELINE",
+        "status": "RECORDED",
+        "review_status": "UNREVIEWED",
+        "origin": "Atlas synthetic source",
+        "validity": {
+          "valid_from": "2026-12-01T09:30:00Z",
+          "recorded_at": "2026-12-01T09:30:00Z"
+        },
+        "evidence_ids": [
+          "1d052462-bd89-5972-b84d-8e0d3262eefe"
+        ]
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "relationship_id": "1b09fc21-3915-5eb2-b465-0f373c880feb",
+        "source_id": "3dc3cc70-7562-52d3-abbc-cb283dc1bea3",
+        "target_id": "b5ec689d-1287-5d4a-87b1-feb1cdc2b929",
+        "type": "REQUIRES",
+        "layer": "BASELINE",
+        "status": "RECORDED",
+        "review_status": "UNREVIEWED",
+        "origin": "Atlas synthetic source",
+        "validity": {
+          "valid_from": "2026-12-01T09:30:00Z",
+          "recorded_at": "2026-12-01T09:30:00Z"
+        },
+        "evidence_ids": [
+          "1d052462-bd89-5972-b84d-8e0d3262eefe"
+        ]
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "relationship_id": "190deaf5-4314-59af-b940-db36049734e8",
+        "source_id": "80cdb925-2160-5816-a028-93b9f6339288",
+        "target_id": "13f37503-79b9-57cc-894b-6e079dc56942",
+        "type": "REQUIRES",
+        "layer": "BASELINE",
+        "status": "RECORDED",
+        "review_status": "UNREVIEWED",
+        "origin": "Atlas synthetic source",
+        "validity": {
+          "valid_from": "2026-12-01T09:30:00Z",
+          "recorded_at": "2026-12-01T09:30:00Z"
+        },
+        "evidence_ids": [
+          "1d052462-bd89-5972-b84d-8e0d3262eefe"
+        ]
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "relationship_id": "a8268296-1650-52a8-9d3d-3c03264c7484",
+        "source_id": "f4fff875-01db-59b2-989a-633552f164a1",
+        "target_id": "ada266e0-4332-577d-a20f-e16b610c22ba",
+        "type": "PRODUCES_STATE",
+        "layer": "BASELINE",
+        "status": "RECORDED",
+        "review_status": "UNREVIEWED",
+        "origin": "Atlas synthetic source",
+        "validity": {
+          "valid_from": "2026-12-01T09:30:00Z",
+          "recorded_at": "2026-12-01T09:30:00Z"
+        },
+        "evidence_ids": [
+          "1d052462-bd89-5972-b84d-8e0d3262eefe"
+        ]
+      }
+    ],
+    "observations": [],
+    "facts": [],
+    "events": [],
+    "version": {
+      "schema_version": "1.0",
+      "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+      "world_version": 0,
+      "recorded_at": "2026-12-01T09:30:00Z",
+      "artifact_revisions": {
+        "60ad1952-413f-581e-ae8d-518b2ebd519d": 1,
+        "ebd62cd1-17f9-57a7-a266-c87eb6055cfb": 1,
+        "4dae5358-9824-5606-aa92-ebdaa10cf918": 1
+      }
+    },
+    "artifacts": [
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "artifact_id": "60ad1952-413f-581e-ae8d-518b2ebd519d",
+        "kind": "DOCUMENT",
+        "file_name": "planning-notes.md",
+        "sha256": "ba3fe31d126358595e5daa73fe064bffc01920bedcad5b0756f9887f0a436a4f",
+        "mime_type": "text/markdown",
+        "size_bytes": 957,
+        "source": "Team-authored synthetic Project Atlas fixture",
+        "revision": 1,
+        "uploaded_at": "2026-12-01T09:30:00Z",
+        "synthetic": true
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "artifact_id": "ebd62cd1-17f9-57a7-a266-c87eb6055cfb",
+        "kind": "DOCUMENT",
+        "file_name": "purchase-order.csv",
+        "sha256": "b0c6b6aa64972d8edcfa745e2248efd4f0f092411865cadc7eb278a31c87592b",
+        "mime_type": "text/csv",
+        "size_bytes": 114,
+        "source": "Team-authored synthetic Project Atlas fixture",
+        "revision": 1,
+        "uploaded_at": "2026-12-01T09:30:00Z",
+        "synthetic": true
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "artifact_id": "4dae5358-9824-5606-aa92-ebdaa10cf918",
+        "kind": "EMAIL",
+        "file_name": "supplier-eta-original.eml",
+        "sha256": "3778465686c0f252b60fe4ddcb97feb4b1a7accb34020a77f9212efb284f635b",
+        "mime_type": "message/rfc822",
+        "size_bytes": 340,
+        "source": "Team-authored synthetic Project Atlas fixture",
+        "revision": 1,
+        "uploaded_at": "2026-12-01T05:30:00Z",
+        "synthetic": true
+      }
+    ],
+    "evidence": [
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "evidence_id": "1d052462-bd89-5972-b84d-8e0d3262eefe",
+        "artifact_id": "60ad1952-413f-581e-ae8d-518b2ebd519d",
+        "source_kind": "synthetic_document",
+        "locator": {
+          "type": "text_span",
+          "start": 0,
+          "end": 957
+        },
+        "source_version": 1
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "evidence_id": "65a18915-e50f-50c2-b2f1-2f50a638903b",
+        "artifact_id": "ebd62cd1-17f9-57a7-a266-c87eb6055cfb",
+        "source_kind": "synthetic_document",
+        "locator": {
+          "type": "row",
+          "row": 2
+        },
+        "source_version": 1
+      },
+      {
+        "schema_version": "1.0",
+        "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+        "world_version": 0,
+        "evidence_id": "328e9ef1-a117-5e5c-a8a3-c03d81913d58",
+        "artifact_id": "4dae5358-9824-5606-aa92-ebdaa10cf918",
+        "source_kind": "synthetic_email",
+        "locator": {
+          "type": "text_span",
+          "start": 0,
+          "end": 340
+        },
+        "source_version": 1
+      }
+    ]
+  },
+  "incoming_artifacts": [
+    {
+      "schema_version": "1.0",
+      "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+      "world_version": 0,
+      "artifact_id": "ed779e41-1403-5687-bfae-c60f521f2bf8",
+      "kind": "EMAIL",
+      "file_name": "supplier-eta-revised.eml",
+      "sha256": "8b85ccc6083db2aa16a7345310c00aaa169781f1a0584e6061e89a316ad225e1",
+      "mime_type": "message/rfc822",
+      "size_bytes": 382,
+      "source": "Team-authored synthetic Project Atlas fixture",
+      "revision": 1,
+      "uploaded_at": "2026-12-05T04:30:00Z",
+      "synthetic": true
+    }
+  ],
+  "incoming_evidence": [
+    {
+      "schema_version": "1.0",
+      "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+      "world_version": 0,
+      "evidence_id": "072e4acc-8b88-54d9-993e-5d4a9cf2092a",
+      "artifact_id": "ed779e41-1403-5687-bfae-c60f521f2bf8",
+      "source_kind": "synthetic_email",
+      "locator": {
+        "type": "text_span",
+        "start": 0,
+        "end": 382
+      },
+      "source_version": 1
+    }
+  ],
+  "incoming_delivery_events": [
+    {
+      "schema_version": "1.0",
+      "project_id": "1de0f05f-4b52-5f01-acdf-56e41055fef7",
+      "world_version": 0,
+      "event_id": "6670abc2-7b3c-5c51-a086-af10616c5c7d",
+      "order_line_id": "a520fbda-3114-57a1-89df-ce21dad47cff",
+      "kind": "ETA_REVISED",
+      "recorded_at": "2026-12-05T04:30:00Z",
+      "expected_interval": {
+        "start": "2026-12-18T18:30:00Z",
+        "end": "2026-12-19T18:30:00Z"
+      },
+      "evidence_ids": [
+        "072e4acc-8b88-54d9-993e-5d4a9cf2092a"
+      ]
+    }
+  ]
+}
