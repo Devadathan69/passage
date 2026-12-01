@@ -114,6 +114,41 @@ def test_missing_or_unknown_inputs_abstain(atlas):
     assert plan_move(data.model_copy(update={"vertical_limit_m": 1})).status == "BLOCKED_IN_MODEL"
 
 
+def test_direct_motion_requires_a_floor_valid_at_the_requested_time(atlas):
+    s = atlas[0].snapshot
+    data = motion_input(s, s.movements[0], s.effective_at).model_copy(deep=True)
+    floor = next(e for e in data.geometry.elements if e.planning_role == "FLOOR")
+    floor.valid_from = s.effective_at
+    floor.valid_to = s.effective_at + timedelta(days=1)
+    assert plan_move(data).status == "FEASIBLE_IN_MODEL"
+    for at in (floor.valid_from - timedelta(microseconds=1), floor.valid_to):
+        result = plan_move(data.model_copy(update={"effective_at": at}))
+        assert result.status == "INCONCLUSIVE" and not result.poses
+
+
+@pytest.mark.parametrize("relationship_type", ["PRECEDES", "REQUIRES"])
+def test_missing_recorded_prerequisite_keeps_schedule_unresolved(atlas, relationship_type):
+    s = atlas[0].snapshot.model_copy(deep=True)
+    edge = next(r for r in s.relationships if r.type == "PRECEDES")
+    missing = uuid4()
+    source, target = (
+        (missing, edge.target_id) if relationship_type == "PRECEDES" else (edge.target_id, missing)
+    )
+    dangling = edge.model_copy(
+        update={
+            "relationship_id": uuid4(),
+            "type": relationship_type,
+            "source_id": source,
+            "target_id": target,
+        }
+    )
+    s.relationships.append(dangling)
+    result = analyze_impact(ImpactAnalysisInput(**scope(s), snapshot=s))
+    assert result.status == "INCONCLUSIVE" and result.unresolved_constraints and not result.schedule
+    dangling.review_status = "REJECTED"
+    assert analyze_impact(ImpactAnalysisInput(**scope(s), snapshot=s)).status == "FEASIBLE_IN_MODEL"
+
+
 def test_windows_respect_full_duration_and_exact_finish(atlas):
     s = atlas[0].snapshot
     m, c = s.movements[0], s.planned_site_changes[0]
