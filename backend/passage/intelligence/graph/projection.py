@@ -41,22 +41,29 @@ def schedule_graph(snapshot, proposals=()):
     graph = nx.DiGraph()
     graph.add_nodes_from(a.activity_id for a in snapshot.activities)
     errors = []
-    for r in [*build_graph(snapshot).relationships, *proposals]:
-        if r in proposals:
-            if (r.project_id, r.world_version) != (snapshot.project_id, snapshot.world_version):
-                errors.append("Proposed edge belongs to a different project or version.")
-                continue
-        elif r.status not in {"RECORDED", "HUMAN_REVIEWED"} or r.layer in {
-            "HYPOTHETICAL",
-            "INFERRED",
-        }:
-            continue
+    active_entities = {e.entity_id for e in snapshot.entities if e.lifecycle_status == "ACTIVE"}
+    # The display graph omits dangling edges. Scheduling must still report a missing prerequisite.
+    relationships = [
+        r
+        for r in snapshot.relationships
+        if active(r, snapshot)
+        and r.status in {"RECORDED", "HUMAN_REVIEWED"}
+        and r.layer not in {"HYPOTHETICAL", "INFERRED"}
+    ]
+    for r in proposals:
+        if (r.project_id, r.world_version) != (snapshot.project_id, snapshot.world_version):
+            errors.append("Proposed edge belongs to a different project or version.")
+        elif not active(r, snapshot):
+            errors.append(f"Proposed edge {r.relationship_id} is inactive for this snapshot.")
+        else:
+            relationships.append(r)
+    for r in relationships:
         if r.type not in {"PRECEDES", "REQUIRES"}:
             continue
         u, v = (r.target_id, r.source_id) if r.type == "REQUIRES" else (r.source_id, r.target_id)
-        if u not in graph or v not in graph:
+        if u not in graph or v not in graph or u not in active_entities or v not in active_entities:
             if r.type == "PRECEDES":
-                errors.append(f"Precedence {r.relationship_id} lacks a scheduled endpoint.")
+                errors.append(f"Precedence {r.relationship_id} lacks an active scheduled endpoint.")
             elif v in graph:
                 errors.append(f"Prerequisite {u} for activity {v} has no scheduled availability.")
             continue

@@ -36,20 +36,21 @@ class Domain:
         margin = data.equipment.lateral_clearance_m + data.uncertainty_margin_m
         self.a = data.equipment.length_m / 2 + margin
         self.b = data.equipment.width_m / 2 + margin
-        floors = [e for e in data.geometry.elements if e.planning_role == "FLOOR"]
+        elements = [
+            e
+            for e in data.geometry.elements
+            if (e.valid_from is None or e.valid_from <= data.effective_at)
+            and (e.valid_to is None or data.effective_at < e.valid_to)
+        ]
+        floors = [e for e in elements if e.planning_role == "FLOOR"]
         if len(floors) != 1 or not Polygon(floors[0].footprint, floors[0].holes).equals(self.floor):
-            raise ValueError("The supplied planning domain must match one registered floor.")
+            raise ValueError(
+                "The planning domain must match one floor active at the requested time."
+            )
         ground = floors[0].z_max
-        for e in data.geometry.elements:
+        for e in elements:
             if e.planning_role == "UNCLASSIFIED":
                 raise ValueError("Unclassified geometry prevents a complete route check.")
-            if (
-                e.valid_from
-                and data.effective_at < e.valid_from
-                or e.valid_to
-                and data.effective_at >= e.valid_to
-            ):
-                continue
             if (
                 e.planning_role not in {"OBSTACLE", "EQUIPMENT"}
                 or e.entity_id == data.equipment.entity_id
