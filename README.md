@@ -2,7 +2,7 @@
 
 PASSAGE joins site geometry, procurement, construction schedules, functional relationships and observations in one versioned world model. Its first case is finding hidden equipment move-in dependencies in Project Atlas. See [idea.md](idea.md) for the complete product specification and [TASKS.md](TASKS.md) for the developer plan.
 
-Phase 0 provides a responsive workspace, PostgreSQL-backed project metadata, a read-only MCP project lookup, versioned contracts and synthetic Atlas sources. The IFC viewer, authored IFC model, observation capture, durable job processing and analysis engines are scheduled in [TASKS.md](TASKS.md).
+The workspace includes PostgreSQL-backed project metadata, a read-only MCP project lookup and an authored Atlas IFC. Open **Project overview → Open Atlas twin** to inspect the computed synthetic replay, route states, proposed dependency, supplier evidence and recovery comparisons. Devadathan's [setup and task status](docs/devadathan.md) describes how to rerun the engines with changed inputs. Durable analysis publishing and hosted integration belong to Mathew.
 
 ## Start locally
 
