@@ -22,6 +22,7 @@ from passage.storage.local import LocalArtifactStore
 
 from .errors import error_response, install_handlers
 from .routes import router
+from .session import router as session_router
 
 logger = logging.getLogger("passage.api")
 
@@ -45,6 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = config
     install_handlers(app)
     app.include_router(router)
+    app.include_router(session_router)
 
     @app.middleware("http")
     async def trace(request: Request, call_next):
