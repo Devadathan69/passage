@@ -1,10 +1,14 @@
 """Read versioned results and compute projections from the recorded snapshot."""
 
+import hashlib
+import json
 from datetime import datetime
-from uuid import UUID
+from typing import Any
+from uuid import UUID, uuid5
 
 from passage.application.errors import PassageError
 from passage.contracts.analysis import AnalysisBundle, DependencyProof
+from passage.contracts.geometry import ObservationProposal
 from passage.contracts.mcp import EvidenceLookup, RootCauseTrace
 from passage.contracts.snapshot import ProjectSnapshot
 from passage.persistence.platform import PlatformStore
@@ -20,7 +24,52 @@ def proof_for(store: PlatformStore, project_id: UUID, proof_id: UUID) -> Depende
     changes = {"status": "STALE"} if record.historical else {}
     if review := store.maybe_record(project_id, "proof_review", proof_id):
         changes["review_status"] = review.payload["decision"]
+        if not record.historical and changes["review_status"] == "REJECTED":
+            changes["status"] = "REJECTED"
     return proof.model_copy(update=changes)
+
+
+def observation_for(
+    store: PlatformStore, project_id: UUID, observation_id: UUID,
+) -> ObservationProposal:
+    record = store.record(project_id, "observation", observation_id)
+    proposal = ObservationProposal.model_validate(record.payload)
+    current = store.snapshot(project_id)
+    decision = next(
+        (item.review_status for item in current.observations if item.observation_id == observation_id),
+        proposal.review_status,
+    )
+    return proposal.model_copy(update={"review_status": decision})
+
+
+def proof_basis(snapshot: ProjectSnapshot, proof: DependencyProof) -> UUID:
+    """Use the modeled dependency inputs and source revisions across world versions."""
+    def semantic(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {key: semantic(item) for key, item in value.items() if key != "world_version"}
+        if isinstance(value, list):
+            return [semantic(item) for item in value]
+        return value
+
+    data = snapshot.model_dump(mode="json")
+    proof_data = proof.model_dump(
+        mode="json", exclude={
+            "proof_id", "run", "invalidation_keys", "review_status", "supersedes_proof_id",
+        },
+    )
+    proof_data["evidence"].sort(key=lambda ref: ref["evidence_id"])
+    proof_data["algorithm"] = proof.run.algorithm
+    proof_data["algorithm_version"] = proof.run.algorithm_version
+    data["observations"] = [
+        item for item in data["observations"]
+        if item["review_status"] == "APPROVED" and item["recorded_at"] <= data["version"]["recorded_at"]
+    ]
+    basis = semantic({
+        key: data[key]
+        for key in ("geometry", "movements", "equipment", "planned_site_changes", "observations", "relationships")
+    } | {"proof": proof_data})
+    fingerprint = hashlib.sha256(json.dumps(basis, sort_keys=True).encode()).hexdigest()
+    return uuid5(snapshot.project_id, "dependency-review:" + fingerprint)
 
 
 def evidence_for(
@@ -65,6 +114,7 @@ def save_bundle(store: PlatformStore, bundle: AnalysisBundle) -> AnalysisBundle:
                 duration_ms=bundle.metrics.duration_ms,
                 details={"run_id": str(bundle.run_id), "model_id": bundle.metrics.model_id})
     return result
+
 
 def projected_snapshot(
     snapshot: ProjectSnapshot, at: datetime | None,
