@@ -1,0 +1,770 @@
+"""Validate evidence and convert it into a versioned draft before it can be published."""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import re
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Any
+from uuid import UUID, uuid4, uuid5
+
+from pydantic import Field
+
+from passage.application.errors import PassageError, unavailable
+from passage.contracts.common import Contract, NonEmpty, Point3, TimeInterval
+from passage.contracts.evidence import (
+    Artifact,
+    EvidenceLocator,
+    EvidenceReference,
+    TimeLocator,
+    WholeArtifact,
+)
+from passage.contracts.geometry import GeometryImportResult, IfcImportInput
+from passage.contracts.schedule import DeliveryEvent, PurchaseOrderLine
+from passage.contracts.snapshot import ProjectSnapshot
+from passage.contracts.world import EntityAlias, Project
+from passage.ingestion.documents import (
+    DATE,
+    MAX_TEXT_LENGTH,
+    SUPERSEDED_ESTIMATE,
+    TextSource,
+    arrival_clause,
+    email_source,
+    pdf_source,
+    purchase_rows,
+    read_arrival,
+)
+from passage.ingestion.native import run_parser
+from passage.providers import ProviderStatus, ProviderUsage, StructuredExtractionProvider
+from passage.storage.local import LocalArtifactStore
+from passage.storage.validation import MAX_UPLOAD_BYTES, validate_artifact
+
+RESOLVED = {"EXACT_MATCH", "HUMAN_REVIEWED"}
+DOCUMENT_TYPES = {"text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+
+
+class ImportReviewRequired(PassageError):
+    def __init__(
+        self,
+        project_id: UUID,
+        message: str,
+        *,
+        candidate_entity_ids: tuple[UUID, ...] = (),
+        evidence: list[EvidenceReference] | None = None,
+        extraction_candidate: ArrivalCandidate | None = None,
+        provider_usage: ProviderUsage | None = None,
+        provider_status: ProviderStatus | None = None,
+    ):
+        super().__init__(409, "CONFLICT", message, project_id=project_id)
+        self.candidate_entity_ids = candidate_entity_ids
+        self.evidence = evidence or []
+        self.extraction_candidate = extraction_candidate
+        self.provider_usage = provider_usage
+        self.provider_status = provider_status
+
+
+@dataclass(frozen=True)
+class ImportResult:
+    snapshot: ProjectSnapshot
+    artifacts: tuple[Artifact, ...] = ()
+
+
+class IfcOptions(Contract):
+    storey_global_id: NonEmpty | None = None
+    entity_bindings: dict[str, UUID] = {}
+    declared_complete_storey: bool = False
+    local_origin: Point3 | None = None
+
+
+class TableOptions(Contract):
+    sheet: NonEmpty | None = None
+
+
+class ArrivalCandidate(Contract):
+    estimated_arrival: str = Field(max_length=48)
+    line_reference: str = Field(max_length=200)
+    asset_tag: str = Field(max_length=200)
+    source_quote: str = Field(max_length=1000)
+
+
+def register_bytes(
+    storage: LocalArtifactStore,
+    *,
+    project_id: UUID,
+    world_version: int,
+    kind: str,
+    filename: str,
+    content: bytes,
+    synthetic: bool,
+    source: str = "upload",
+    derived_from_artifact_id: UUID | None = None,
+) -> Artifact:
+    try:
+        mime_type = validate_artifact(filename, kind, content)
+    except UnicodeError as error:
+        raise PassageError(
+            422,
+            "VALIDATION_ERROR",
+            "Provide UTF-8 text and filenames.",
+            project_id=project_id,
+        ) from error
+    except ValueError as error:
+        raise PassageError(
+            422,
+            "VALIDATION_ERROR",
+            str(error),
+            project_id=project_id,
+        ) from error
+    try:
+        digest = storage.put(content)
+    except OSError as error:
+        raise unavailable() from error
+    return Artifact(
+        project_id=project_id,
+        world_version=world_version,
+        artifact_id=uuid4(),
+        kind=kind,
+        file_name=filename,
+        sha256=digest,
+        mime_type=mime_type,
+        size_bytes=len(content),
+        source=source,
+        revision=1,
+        uploaded_at=datetime.now(UTC),
+        synthetic=synthetic,
+        derived_from_artifact_id=derived_from_artifact_id,
+    )
+
+
+def read_artifact(storage: LocalArtifactStore, artifact: Artifact) -> bytes:
+    try:
+        if artifact.size_bytes > MAX_UPLOAD_BYTES:
+            raise ValueError("Registered artifact exceeds the supported size.")
+        return storage.read_verified(artifact.sha256, artifact.size_bytes)
+    except (OSError, ValueError) as error:
+        raise unavailable() from error
+
+
+def apply_import(
+    snapshot: ProjectSnapshot,
+    artifact: Artifact,
+    content: bytes,
+    options: dict[str, Any] | None = None,
+    *,
+    storage: LocalArtifactStore | None = None,
+    provider: StructuredExtractionProvider | None = None,
+) -> ImportResult:
+    """Apply an uploaded source to a copy of a caller-owned target-version draft."""
+    if (
+        artifact.project_id != snapshot.project_id
+        or artifact.world_version > snapshot.world_version
+    ):
+        raise PassageError(404, "NOT_FOUND", "No such artifact in this project.")
+    if (
+        len(content) != artifact.size_bytes
+        or hashlib.sha256(content).hexdigest() != artifact.sha256
+    ):
+        raise unavailable()
+
+    draft = snapshot.model_copy(deep=True)
+    _attach(draft, artifact)
+    derived = ()
+    try:
+        if artifact.kind == "IFC":
+            if storage is None:
+                raise unavailable()
+            derived = (
+                _apply_ifc(
+                    draft, artifact, content, IfcOptions.model_validate(options or {}), storage
+                ),
+            )
+        elif artifact.mime_type in DOCUMENT_TYPES:
+            _apply_rows(draft, artifact, content, TableOptions.model_validate(options or {}).sheet)
+        elif artifact.mime_type in {
+            "message/rfc822",
+            "application/pdf",
+            "text/plain",
+            "text/markdown",
+        }:
+            if options:
+                raise ValueError("Unexpected document import options.")
+            _apply_eta(draft, artifact, content, provider)
+        else:
+            raise ValueError(
+                "Artifact format is available as evidence but has no standalone importer."
+            )
+        return ImportResult(ProjectSnapshot.model_validate(draft.model_dump()), derived)
+    except (ValueError, csv.Error, LookupError, OverflowError) as error:
+        raise PassageError(
+            422,
+            "VALIDATION_ERROR",
+            "The uploaded source or import options contain unsupported or invalid data.",
+            project_id=snapshot.project_id,
+        ) from error
+
+
+def rebind_baseline(
+    template: ProjectSnapshot,
+    project: Project,
+    artifact_bindings: dict[UUID, Artifact],
+) -> ProjectSnapshot:
+    """Map a baseline template's IDs onto the target project and bind verified sources."""
+    if (
+        template.geometry is not None
+        or template.events
+        or template.observations
+        or template.world_version != 0
+        or template.version.parent_version is not None
+    ):
+        raise PassageError(422, "VALIDATION_ERROR", "Provide a source-only version-zero baseline.")
+    original_artifacts = {artifact.artifact_id: artifact for artifact in template.artifacts}
+    if (
+        len(original_artifacts) != len(template.artifacts)
+        or original_artifacts.keys() != artifact_bindings.keys()
+        or len({item.artifact_id for item in artifact_bindings.values()}) != len(artifact_bindings)
+        or any(
+            candidate.project_id != project.project_id
+            or candidate.world_version > project.world_version
+            or (candidate.sha256, candidate.size_bytes, candidate.revision, candidate.kind)
+            != (required.sha256, required.size_bytes, required.revision, required.kind)
+            for key, required in original_artifacts.items()
+            for candidate in (artifact_bindings[key],)
+        )
+    ):
+        raise PassageError(
+            422,
+            "VALIDATION_ERROR",
+            "Every baseline source must match an uploaded artifact.",
+            project_id=project.project_id,
+        )
+
+    original_project_id = template.project_id
+    evidence_ids = {reference.evidence_id for reference in template.evidence}
+    if len(evidence_ids) != len(template.evidence) or any(
+        ref.artifact_id not in original_artifacts
+        or ref.source_version != original_artifacts[ref.artifact_id].revision
+        for ref in template.evidence
+    ):
+        raise PassageError(
+            422, "VALIDATION_ERROR", "Baseline evidence must name an exact source revision."
+        )
+    if any(
+        evidence_id not in evidence_ids
+        for records in (
+            template.facts,
+            template.relationships,
+            template.equipment,
+            template.activities,
+            template.order_lines,
+            template.deliveries,
+            template.planned_site_changes,
+            template.movements,
+        )
+        for record in records
+        for evidence_id in record.evidence_ids
+    ) or any(
+        alias.evidence_id not in evidence_ids
+        for entity in template.entities
+        for alias in entity.aliases
+    ):
+        raise PassageError(
+            422, "VALIDATION_ERROR", "Baseline records require resolvable source evidence."
+        )
+
+    artifact_ids = {original: item.artifact_id for original, item in artifact_bindings.items()}
+
+    def replace(value: Any) -> Any:
+        if isinstance(value, UUID):
+            if value == original_project_id:
+                return project.project_id
+            if value in artifact_ids:
+                return artifact_ids[value]
+            return (
+                value
+                if original_project_id == project.project_id
+                else uuid5(project.project_id, str(value))
+            )
+        if isinstance(value, dict):
+            converted = {replace(key): replace(item) for key, item in value.items()}
+            if value.get("project_id") == original_project_id and "world_version" in value:
+                converted["world_version"] = project.world_version
+            return converted
+        if isinstance(value, (list, tuple)):
+            return [replace(item) for item in value]
+        return value
+
+    payload = replace(template.model_dump())
+    payload["project"] = project
+    payload["artifacts"] = list(artifact_bindings.values())
+    payload["version"]["artifact_revisions"] = {
+        item.artifact_id: item.revision for item in artifact_bindings.values()
+    }
+    return ProjectSnapshot.model_validate(payload)
+
+
+def _attach(snapshot: ProjectSnapshot, artifact: Artifact) -> None:
+    if all(existing.artifact_id != artifact.artifact_id for existing in snapshot.artifacts):
+        snapshot.artifacts.append(artifact)
+    snapshot.version.artifact_revisions[artifact.artifact_id] = artifact.revision
+
+
+def _evidence(
+    snapshot: ProjectSnapshot,
+    artifact: Artifact,
+    kind: str,
+    locator: EvidenceLocator,
+) -> EvidenceReference:
+    return EvidenceReference(
+        project_id=snapshot.project_id,
+        world_version=snapshot.world_version,
+        artifact_id=artifact.artifact_id,
+        evidence_id=uuid5(
+            artifact.artifact_id, f"{artifact.revision}:{kind}:{locator.model_dump_json()}"
+        ),
+        source_kind=kind,
+        source_version=artifact.revision,
+        locator=locator,
+    )
+
+
+def _attach_evidence(snapshot: ProjectSnapshot, evidence: EvidenceReference) -> None:
+    if all(existing.evidence_id != evidence.evidence_id for existing in snapshot.evidence):
+        snapshot.evidence.append(evidence)
+
+
+def _apply_ifc(
+    snapshot: ProjectSnapshot,
+    artifact: Artifact,
+    content: bytes,
+    options: IfcOptions,
+    storage: LocalArtifactStore,
+) -> Artifact:
+    active = {
+        entity.entity_id: entity
+        for entity in snapshot.entities
+        if entity.lifecycle_status == "ACTIVE"
+    }
+    bindings = {}
+    for entity in active.values():
+        for alias in entity.aliases:
+            if alias.external_system.casefold() == "ifc" and alias.resolution_status in RESOLVED:
+                assigned = bindings.setdefault(alias.external_id, entity.entity_id)
+                if assigned != entity.entity_id:
+                    raise ImportReviewRequired(
+                        snapshot.project_id,
+                        "An IFC GlobalId has multiple canonical bindings.",
+                        candidate_entity_ids=(assigned, entity.entity_id),
+                    )
+    for guid, entity_id in options.entity_bindings.items():
+        if entity_id not in active or bindings.get(guid, entity_id) != entity_id:
+            raise ImportReviewRequired(
+                snapshot.project_id,
+                "IFC bindings require a consistent canonical identity.",
+                candidate_entity_ids=tuple(
+                    item for item in [bindings.get(guid), entity_id] if item in active
+                ),
+            )
+        bindings[guid] = entity_id
+    if len(set(bindings.values())) != len(bindings):
+        raise ImportReviewRequired(
+            snapshot.project_id, "Multiple IFC products map to the same entity."
+        )
+
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        path = root / "source.ifc"
+        path.write_bytes(content)
+        request = IfcImportInput(
+            project_id=snapshot.project_id,
+            world_version=snapshot.world_version,
+            artifact=artifact,
+            source_path=path,
+            storey_global_id=options.storey_global_id,
+            local_origin=options.local_origin or snapshot.project.origin,
+            entity_bindings=bindings,
+            declared_complete_storey=options.declared_complete_storey,
+        )
+        (root / "request.json").write_text(request.model_dump_json(), encoding="utf-8")
+        run_parser("ifc", root)
+        result = GeometryImportResult.model_validate_json((root / "result.json").read_bytes())
+        model_path = root / "model.glb"
+        if result.status != "COMPLETE" or result.manifest is None or not model_path.is_file():
+            raise ImportReviewRequired(
+                snapshot.project_id,
+                "IFC needs a supported floor, complete planning coverage and exact identity bindings.",
+                evidence=result.evidence,
+            )
+        content = model_path.read_bytes()
+    imported_guids = {ref.locator.ifc_global_id for ref in result.evidence}
+    if options.entity_bindings.keys() - imported_guids:
+        raise ImportReviewRequired(
+            snapshot.project_id,
+            "An explicit IFC binding does not match an imported product.",
+            evidence=result.evidence,
+        )
+    glb = register_bytes(
+        storage,
+        project_id=snapshot.project_id,
+        world_version=snapshot.world_version,
+        kind="GLB",
+        filename=f"{artifact.artifact_id}.glb",
+        content=content,
+        synthetic=artifact.synthetic,
+        source="IFC mesh conversion",
+        derived_from_artifact_id=artifact.artifact_id,
+    )
+    _attach(snapshot, glb)
+    snapshot.geometry = result.manifest.model_copy(update={"model_artifact_id": glb.artifact_id})
+    for ref in result.evidence:
+        entity = active[ref.locator.entity_id]
+        guid = ref.locator.ifc_global_id
+        if not any(
+            alias.external_system.casefold() == "ifc"
+            and alias.external_id == guid
+            and alias.resolution_status in RESOLVED
+            for alias in entity.aliases
+        ):
+            entity.world_version = snapshot.world_version
+            entity.aliases.append(
+                EntityAlias(
+                    external_system="IFC",
+                    external_id=guid,
+                    evidence_id=ref.evidence_id,
+                    resolution_status="EXACT_MATCH",
+                )
+            )
+        _attach_evidence(snapshot, ref)
+    return glb
+
+
+def _key(value: str) -> str:
+    return value.strip().casefold()
+
+
+def _asset_keys(snapshot: ProjectSnapshot) -> dict[UUID, set[str]]:
+    return {
+        entity.entity_id: {
+            entity.canonical_tag,
+            *(alias.external_id for alias in entity.aliases if alias.resolution_status in RESOLVED),
+        }
+        for entity in snapshot.entities
+        if entity.type == "ASSET" and entity.lifecycle_status == "ACTIVE"
+    }
+
+
+def _match_assets(assets: dict[UUID, set[str]], tag: str) -> set[UUID]:
+    key = _key(tag)
+    return {
+        asset_id for asset_id, keys in assets.items() if key in {_key(option) for option in keys}
+    }
+
+
+def _apply_rows(
+    snapshot: ProjectSnapshot, artifact: Artifact, content: bytes, sheet: str | None
+) -> None:
+    seen = set()
+    assets = _asset_keys(snapshot)
+    for row in purchase_rows(content, artifact.mime_type, sheet):
+        locator = _evidence(snapshot, artifact, "purchase_line", row.locator)
+        matches = _match_assets(assets, row.asset_tag)
+        line_key = _key(row.line_reference)
+        existing = [item for item in snapshot.order_lines if _key(item.line_reference) == line_key]
+        if len(matches) != 1 or len(existing) > 1 or line_key in seen:
+            raise ImportReviewRequired(
+                snapshot.project_id,
+                "A purchase row requires a unique line and canonical asset match.",
+                candidate_entity_ids=tuple(sorted(matches)),
+                evidence=[locator],
+            )
+        seen.add(line_key)
+        equipment_id = next(iter(matches))
+        if existing:
+            previous = existing[0]
+            if (
+                previous.equipment_id != equipment_id
+                or _key(previous.supplier) != _key(row.supplier)
+                or _key(previous.order_reference) != _key(row.order_reference)
+                or previous.quantity != row.quantity
+            ):
+                raise ImportReviewRequired(
+                    snapshot.project_id,
+                    "A purchase row conflicts with a recorded order line.",
+                    candidate_entity_ids=tuple(sorted({previous.equipment_id, equipment_id})),
+                    evidence=[locator],
+                )
+            previous.world_version = snapshot.world_version
+            previous.evidence_ids = list(
+                dict.fromkeys([*previous.evidence_ids, locator.evidence_id])
+            )
+        else:
+            snapshot.order_lines.append(
+                PurchaseOrderLine(
+                    project_id=snapshot.project_id,
+                    world_version=snapshot.world_version,
+                    order_line_id=uuid5(snapshot.project_id, f"purchase-line:{line_key}"),
+                    order_reference=row.order_reference,
+                    line_reference=row.line_reference,
+                    equipment_id=equipment_id,
+                    supplier=row.supplier,
+                    quantity=row.quantity,
+                    evidence_ids=[locator.evidence_id],
+                )
+            )
+        _attach_evidence(snapshot, locator)
+
+
+def _mentions(text: str, identifier: str) -> bool:
+    return (
+        re.search(rf"(?<![\w-]){re.escape(identifier)}(?![\w-]|\.[\w])", text, re.IGNORECASE)
+        is not None
+    )
+
+
+def _apply_eta(
+    snapshot: ProjectSnapshot,
+    artifact: Artifact,
+    content: bytes,
+    provider: StructuredExtractionProvider | None,
+) -> None:
+    timestamp = None
+    reported_at_locator = None
+    if artifact.mime_type == "message/rfc822":
+        sources, timestamp, reported_at_locator = email_source(content)
+    elif artifact.mime_type == "application/pdf":
+        sources = pdf_source(content)
+    else:
+        raw = content.decode("utf-8-sig")
+        if len(raw) > MAX_TEXT_LENGTH:
+            raise ValueError("Document exceeds the supported text limit.")
+        sources = [TextSource(raw, WholeArtifact(), raw)]
+
+    found = []
+    date_mentions = 0
+    superseded = any(SUPERSEDED_ESTIMATE.search(source.text) for source in sources)
+    for source in sources:
+        offset = 0
+        for line in source.text.splitlines(keepends=True):
+            for match in DATE.finditer(line):
+                date_mentions += 1
+                if clause := arrival_clause(match):
+                    locator = source.locate(offset + match.start(), offset + match.end())
+                    found.append(
+                        (clause, match, _evidence(snapshot, artifact, "arrival_estimate", locator))
+                    )
+            offset += len(line)
+    if len(found) != 1 or date_mentions != 1 or superseded:
+        candidate, source_evidence, usage, status = _suggest_arrival(
+            snapshot, artifact, sources, provider
+        )
+        raise ImportReviewRequired(
+            snapshot.project_id,
+            "Source evidence must identify one explicit arrival estimate.",
+            evidence=source_evidence
+            or [item[2] for item in found[:25]]
+            or [
+                _evidence(snapshot, artifact, "arrival_estimate", WholeArtifact()),
+            ],
+            extraction_candidate=candidate,
+            provider_usage=usage,
+            provider_status=status,
+        )
+
+    context, date_match, evidence = found[0]
+    explicit_lines = [
+        line for line in snapshot.order_lines if _mentions(context, line.line_reference)
+    ]
+    explicit_orders = [
+        line for line in snapshot.order_lines if _mentions(context, line.order_reference)
+    ]
+    known_asset_ids = _asset_keys(snapshot)
+    named_assets = {
+        asset_id
+        for asset_id, tags in known_asset_ids.items()
+        if any(_mentions(context, tag) for tag in tags)
+    }
+    options = (
+        [
+            line
+            for line in snapshot.order_lines
+            if (not explicit_lines or line in explicit_lines)
+            and (not explicit_orders or line in explicit_orders)
+            and (not named_assets or line.equipment_id in named_assets)
+        ]
+        if explicit_lines or explicit_orders or named_assets
+        else []
+    )
+    mentioned_order_refs = {_key(line.order_reference) for line in explicit_orders}
+    mentioned_line_refs = {_key(line.line_reference) for line in explicit_lines}
+    unfamiliar_tags = [
+        tag
+        for tag in re.findall(r"\bASSET-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*", context, re.IGNORECASE)
+        if not _match_assets(known_asset_ids, tag)
+    ]
+    named_order_ids = {
+        _key(value)
+        for line in snapshot.order_lines
+        for value in (line.line_reference, line.order_reference)
+    }
+    unfamiliar_purchase_refs = any(
+        _key(tag) not in named_order_ids
+        for tag in re.findall(r"\bPO-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*", context, re.IGNORECASE)
+    )
+    if (
+        len(options) != 1
+        or options[0].equipment_id not in known_asset_ids
+        or unfamiliar_tags
+        or unfamiliar_purchase_refs
+        or len(mentioned_order_refs) > 1
+        or len(mentioned_line_refs) > 1
+        or (named_assets and named_assets != {options[0].equipment_id})
+    ):
+        raise ImportReviewRequired(
+            snapshot.project_id,
+            "Arrival estimate needs a consistent purchase line and asset match.",
+            candidate_entity_ids=tuple(
+                sorted(
+                    named_assets
+                    | {line.equipment_id for line in (*options, *explicit_lines, *explicit_orders)}
+                )
+            ),
+            evidence=[evidence],
+        )
+    try:
+        arrival = read_arrival(date_match, snapshot.project.timezone)
+    except ValueError as error:
+        raise ImportReviewRequired(
+            snapshot.project_id,
+            "Arrival timing needs a supported unambiguous date and time.",
+            evidence=[evidence],
+        ) from error
+    line_id = options[0].order_line_id
+    recorded_at = artifact.uploaded_at
+    source_refs = [evidence]
+    if reported_at_locator:
+        source_refs.insert(
+            0, _evidence(snapshot, artifact, "supplier_reported_at", reported_at_locator)
+        )
+    existing = [event for event in snapshot.deliveries if event.order_line_id == line_id]
+    if any(event.kind == "DELIVERED" for event in existing):
+        raise ImportReviewRequired(
+            snapshot.project_id,
+            "An actual delivery is already recorded for this line.",
+            evidence=[evidence],
+        )
+    issued_at = {
+        ref.evidence_id: ref.locator.interval.start
+        for ref in snapshot.evidence
+        if ref.source_kind == "supplier_issued_instant" and isinstance(ref.locator, TimeLocator)
+    }
+    latest_issued = max(
+        (issued_at[key] for event in existing for key in event.evidence_ids if key in issued_at),
+        default=None,
+    )
+    if timestamp and latest_issued and timestamp < latest_issued:
+        raise ImportReviewRequired(
+            snapshot.project_id,
+            "This supplier message predates a recorded revision.",
+            evidence=[evidence],
+        )
+    if timestamp:
+        source_refs.insert(
+            0,
+            _evidence(
+                snapshot,
+                artifact,
+                "supplier_issued_instant",
+                TimeLocator(
+                    type="time_interval",
+                    interval=TimeInterval(
+                        start=timestamp, end=timestamp + timedelta(microseconds=1)
+                    ),
+                ),
+            ),
+        )
+    evidence_ids = [ref.evidence_id for ref in source_refs]
+    same_time = [
+        delivery
+        for delivery in existing
+        if delivery.recorded_at == recorded_at
+        or (
+            timestamp is not None
+            and timestamp in {issued_at.get(key) for key in delivery.evidence_ids}
+        )
+    ]
+    if any(
+        delivery.expected_at != arrival.expected_at
+        or delivery.expected_interval != arrival.expected_interval
+        for delivery in same_time
+    ):
+        raise ImportReviewRequired(
+            snapshot.project_id,
+            "Arrival evidence conflicts with an estimate recorded at the same time.",
+            candidate_entity_ids=(options[0].equipment_id,),
+            evidence=[evidence],
+        )
+    if same_time:
+        same_time[0].world_version = snapshot.world_version
+        same_time[0].evidence_ids = list(dict.fromkeys([*same_time[0].evidence_ids, *evidence_ids]))
+        for reference in source_refs:
+            _attach_evidence(snapshot, reference)
+        return
+    delivery = DeliveryEvent(
+        project_id=snapshot.project_id,
+        world_version=snapshot.world_version,
+        order_line_id=line_id,
+        recorded_at=recorded_at,
+        kind="ETA_REVISED" if existing else "ETA_ESTIMATED",
+        event_id=uuid5(artifact.artifact_id, f"eta:{line_id}"),
+        evidence_ids=evidence_ids,
+        expected_at=arrival.expected_at,
+        expected_interval=arrival.expected_interval,
+    )
+    if all(item.event_id != delivery.event_id for item in existing):
+        snapshot.deliveries.append(delivery)
+    for reference in source_refs:
+        _attach_evidence(snapshot, reference)
+
+
+def _suggest_arrival(
+    snapshot: ProjectSnapshot,
+    artifact: Artifact,
+    sources: list[TextSource],
+    provider: StructuredExtractionProvider | None,
+) -> tuple[
+    ArrivalCandidate | None, list[EvidenceReference], ProviderUsage | None, ProviderStatus | None
+]:
+    if provider is None or not snapshot.project.synthetic or not artifact.synthetic:
+        return None, [], None, None
+    try:
+        result = provider.extract("\n\n".join(source.text for source in sources), ArrivalCandidate)
+    except PassageError:
+        return None, [], None, "UNAVAILABLE"
+    if result.failure is not None:
+        return None, [], result.usage, result.failure
+    candidate = result.candidate
+    if candidate is None or not candidate.source_quote or not candidate.estimated_arrival:
+        return None, [], result.usage, "NO_CANDIDATE"
+    try:
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", candidate.estimated_arrival):
+            date.fromisoformat(candidate.estimated_arrival)
+        elif datetime.fromisoformat(candidate.estimated_arrival).utcoffset() is None:
+            return None, [], result.usage, "INVALID_RESPONSE"
+    except ValueError:
+        return None, [], result.usage, "INVALID_RESPONSE"
+
+    quote = candidate.source_quote
+    occurrences = [(source, source.text.find(quote)) for source in sources if quote in source.text]
+    names = [value for value in (candidate.line_reference, candidate.asset_tag) if value]
+    if len(occurrences) != 1 or not names or any(not _mentions(quote, name) for name in names):
+        return None, [], result.usage, "INVALID_RESPONSE"
+    source, start = occurrences[0]
+    if source.text.find(quote, start + len(quote)) >= 0:
+        return None, [], result.usage, "INVALID_RESPONSE"
+    evidence = _evidence(
+        snapshot, artifact, "arrival_estimate_candidate", source.locate(start, start + len(quote))
+    )
+    return candidate, [evidence], result.usage, "CANDIDATE"
