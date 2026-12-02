@@ -56,8 +56,8 @@ def prepare_ifc_bindings(
     preflight: IfcPreflight,
     explicit: dict[str, UUID],
     *,
-    mapped_coverage: bool,
-) -> dict[str, UUID]:
+    declared_complete_storey: bool,
+) -> tuple[dict[str, UUID], bool]:
     """Resolve exact, case-sensitive GlobalIds without using a name or tag as identity."""
     entities = {entity.entity_id: entity for entity in draft.entities}
     candidates = {candidate.global_id: candidate for candidate in preflight.entities}
@@ -108,6 +108,15 @@ def prepare_ifc_bindings(
     if len(set(known.values())) != len(known):
         raise IfcBindingReview("Multiple IFC products map to the same canonical entity.")
 
+    products = [item for item in preflight.entities if item.planning_role is not None]
+    # A curated storey can be declared using bindings already in the registry.
+    # Generic revisions keep the more restrictive coverage policy.
+    mapped_coverage = declared_complete_storey and bool(products) and all(
+        item.global_id in known
+        and known[item.global_id] != identity(draft.project_id, "ifc", item.global_id)
+        for item in products
+    )
+
     prior_classes = {
         record.entity_id: record.value for record in draft.facts if record.field == "ifc.Class"
     }
@@ -156,7 +165,7 @@ def prepare_ifc_bindings(
                         *sorted(displaced),
                     )
         bindings[gid] = entity_id
-    return bindings
+    return bindings, mapped_coverage
 
 
 def _canonical_tag(entity_id: UUID) -> str:

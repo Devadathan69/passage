@@ -46,7 +46,6 @@ from passage.ingestion.documents import (
     read_arrival,
 )
 from passage.ingestion.native import run_parser
-from passage.intelligence.support import identity
 from passage.providers import ProviderStatus, ProviderUsage, StructuredExtractionProvider
 from passage.storage.local import LocalArtifactStore
 from passage.storage.validation import MAX_UPLOAD_BYTES, validate_artifact
@@ -363,23 +362,11 @@ def _apply_ifc(
                 snapshot.project_id, " ".join(preflight.review_reasons),
                 evidence=[_evidence(snapshot, artifact, "ifc_preflight", WholeArtifact())],
             )
-        # Explicitly mapped baseline products can use the prior curated classification rules.
-        # Automatic bindings from earlier generic imports cannot opt into that legacy profile.
-        mapped_coverage = (
-            bool(options.entity_bindings and options.declared_complete_storey)
-            and not preflight.coverage_limitations
-            and all(
-                item.global_id in options.entity_bindings
-                and options.entity_bindings[item.global_id]
-                != identity(snapshot.project_id, "ifc", item.global_id)
-                for item in preflight.entities
-                if item.planning_role is not None
-            )
-        )
         discovery_limits = [*preflight.coverage_limitations, *preflight.limitations]
         try:
-            bindings = prepare_ifc_bindings(
-                snapshot, preflight, options.entity_bindings, mapped_coverage=mapped_coverage,
+            bindings, mapped_coverage = prepare_ifc_bindings(
+                snapshot, preflight, options.entity_bindings,
+                declared_complete_storey=options.declared_complete_storey,
             )
         except IfcBindingReview as error:
             raise ImportReviewRequired(

@@ -176,13 +176,23 @@ def test_email_mismatched_asset_requires_review(atlas, tmp_path):
     assert len(atlas.deliveries) == 1
 
 
-def test_ifc_import_generates_registered_glb_for_same_equipment(atlas, tmp_path):
+@pytest.mark.parametrize("use_stored_bindings", [False, True])
+def test_ifc_import_generates_registered_glb_for_same_equipment(atlas, tmp_path, use_stored_bindings):
+    import ifcopenshell
+    from ifcopenshell.guid import new
+
     from benchmarks.atlas import atlas_model
 
     fixture, _, config = atlas_model()
     draft = fixture.snapshot
     storage = LocalArtifactStore(tmp_path)
     content = (ATLAS / "ifc" / "atlas.ifc").read_bytes()
+    if use_stored_bindings:
+        model = ifcopenshell.file.from_string(content.decode())
+        model.create_entity(
+            "IfcBuildingStorey", GlobalId=new(), Name="Unrelated storey", CompositionType="ELEMENT",
+        )
+        content = model.to_string().encode()
     source = register(storage, draft.project, "atlas.ifc", content, "IFC")
     options = {
         "storey_global_id": config["storey_global_id"],
@@ -193,6 +203,8 @@ def test_ifc_import_generates_registered_glb_for_same_equipment(atlas, tmp_path)
             if entity.canonical_tag in config["global_ids"]
         },
     }
+    if use_stored_bindings:
+        del options["entity_bindings"]
 
     result = apply_import(draft, source, content, options, storage=storage)
     geometry = result.snapshot.geometry
