@@ -117,6 +117,18 @@ python scripts/mcp_smoke.py PROJECT_UUID
 
 The first form connects to the running HTTP process. The second launches the module over stdio using the same local database configuration. For an MCP host, set its command to the absolute Python virtual environment executable, args to `["-m", "passage.mcp"]` and working directory to the absolute `backend/` path. A Streamable HTTP client can connect to the local MCP URL above. Set `PASSAGE_ACCESS_TOKEN` to the client principal’s token for authenticated HTTP calls. The `--job-id` check compares the durable job and stored proof from REST and MCP. For a hosted target, set `--url https://YOUR_HOST/mcp --api https://YOUR_HOST`.
 
+### Run a model-driven investigation
+
+This Amber-compatible demo client discovers read tools through MCP and lets the configured Gemini model choose which to call. Set `PASSAGE_MODEL_PROVIDER=gemini`, `PASSAGE_GEMINI_MODEL` and `PASSAGE_GEMINI_API_KEY` in the client environment. Set `PASSAGE_ACCESS_TOKEN` for a scoped authenticated HTTP session. Use synthetic projects or data approved for the configured provider.
+
+```bash
+python scripts/agent_investigate.py "$project_id" 2 \
+  'What blocks the revised move, and which evidence supports the result?' \
+  --job-id "$job_id" --url http://127.0.0.1:8001/mcp
+```
+
+The world version is the requested published version. A pending import can create that version. Supply `--run-id` for a specific saved analysis run that was not obtained from the selected job, or `--recovery-id` for a recorded recovery result. The report includes tool calls, verified citations, the configured model and reported usage. Unavailable or contradictory records produce a scoped abstention. The client sends bounded tool summaries to the configured model and resolves evidence references through the authenticated MCP session.
+
 ## Team and checks
 
 Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR. Mathew owns platform, persistence, MCP and hosting. Devadathan owns frontend, IFC, capture and computational reasoning. Both review [the v1.0 contracts](docs/contracts.md) and integration changes.

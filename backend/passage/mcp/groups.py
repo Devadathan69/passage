@@ -62,6 +62,7 @@ from passage.contracts.mcp import (
 )
 from passage.contracts.snapshot import ProjectSnapshot
 
+from .investigation import InvestigationResultsRequest, RecordedInvestigationResult
 from .scope import scoped_snapshot
 
 logger = logging.getLogger("passage.mcp")
@@ -353,6 +354,37 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
                             world_version=source.world_version, details={"run_id": str(run_id)})
             return result
         return await call(request.project_id, "OPTIMIZE_RECOVERY", run)
+
+    @server.tool(annotations=READ)
+    async def get_investigation_results(
+        request: InvestigationResultsRequest,
+    ) -> RecordedInvestigationResult | ErrorResponse:
+        """Read an explicitly selected analysis or recovery result for the current world version."""
+        def run() -> RecordedInvestigationResult:
+            project_id = request.project_id
+            reference_id = request.reference_id
+            with workflow.project(project_id, principal()) as store:
+                if store.get_project(project_id).world_version != request.world_version:
+                    raise invalid("Investigation requires the current world version.", project_id)
+                if request.kind == "analysis":
+                    record = store.record(project_id, "analysis", reference_id)
+                    result = AnalysisBundle.model_validate(record.payload)
+                else:
+                    record = store.maybe_record(project_id, "scenario_result", reference_id)
+                    if record is not None:
+                        result = RecoveryResult.model_validate(record.payload)
+                    else:
+                        record = store.record(project_id, "recovery", reference_id)
+                        result = RecoveryResult.model_validate(record.payload["result"])
+                if record.world_version != request.world_version or (
+                    result.project_id, result.world_version
+                ) != (project_id, request.world_version):
+                    raise invalid("The result belongs to a different world version.", project_id)
+                return RecordedInvestigationResult(
+                    project_id=project_id, world_version=request.world_version, kind=request.kind,
+                    reference_id=record.record_id, recorded_at=record.recorded_at, result=result,
+                )
+        return await call(request.project_id, "GET_INVESTIGATION_RESULTS", run)
 
     @server.tool(annotations=READ)
     async def get_evidence(request: GetEvidenceRequest) -> EvidenceLookup | ErrorResponse:
