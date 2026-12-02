@@ -12,7 +12,8 @@ from passage.application.errors import PassageError
 from passage.application.projects import ProjectService
 from passage.contracts.analysis import AnalysisBundle
 from passage.contracts.common import ErrorResponse
-from passage.contracts.evidence import Artifact, EvidenceReference, WholeArtifact
+from passage.contracts.evidence import Artifact, EvidenceReference, TextSpan, WholeArtifact
+from passage.contracts.geometry import ObservationProposal
 from passage.contracts.world import (
     CanonicalEntity,
     EntityAlias,
@@ -143,6 +144,21 @@ def test_project_scope_snapshot_and_preserved_evidence(sessions):
                 snapshot, event.model_copy(update={"payload": {"changed": True}}), 0
             )
         assert reused.value.status_code == 409
+
+        revised, next_event = advance(written, "additional")
+        overwritten = revised.model_copy(update={"evidence": []})
+        with pytest.raises(PassageError, match="evidence missing"):
+            store.commit_snapshot(overwritten, next_event, 1)
+        mismatched = evidence.model_copy(update={"locator": TextSpan(type="text_span", start=0, end=1)})
+        proposal = ObservationProposal(
+            project_id=project_id, world_version=2, observation_id=uuid4(),
+            artifact_id=artifact.artifact_id, recorded_at=event.recorded_at, observed_at=event.effective_at,
+            entity_candidates=[], review_status="REJECTED", evidence=[mismatched],
+        )
+        revised.observations.append(proposal)
+        with pytest.raises(PassageError, match="disagrees"):
+            store.commit_snapshot(revised, next_event, 1)
+        assert store.get_project(project_id).world_version == 1
 
 
 def test_conflicting_aliases_do_not_publish(sessions):
