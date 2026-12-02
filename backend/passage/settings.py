@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     gemini_model: str = ""
     mcp_host: str = "127.0.0.1"
     mcp_port: int = 8001
+    requests_per_minute: int = Field(default=0, ge=0)
     mcp_allowed_hosts: list[str] = ["127.0.0.1:*", "localhost:*"]
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 

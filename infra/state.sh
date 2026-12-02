@@ -50,6 +50,16 @@ archive_volume() {
     api python /tmp/passage-artifact-archive.py "$action" /var/lib/passage/artifacts
 }
 
+
+manifest() {
+  "$@" exec -T db sh -c 'exec psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "$POSTGRES_DB"' <<'SQL'
+SELECT COALESCE(jsonb_agg(DISTINCT jsonb_build_object(
+  'digest', payload->>'sha256', 'size', (payload->>'size_bytes')::bigint
+)), '[]'::jsonb)
+FROM artifacts;
+SQL
+}
+
 case $operation in
   backup)
     [[ $# == 2 ]] || fail "Usage: $0 backup DEST.age"
@@ -66,7 +76,8 @@ case $operation in
     fi
     "${compose[@]}" exec -T db sh -c 'exec pg_dump --format=custom --no-owner --no-privileges -U "$POSTGRES_USER" "$POSTGRES_DB"' \
       > "$scratch/postgres.dump"
-    archive_volume backup "${compose[@]}" > "$scratch/artifacts.tar"
+    manifest "${compose[@]}" > "$scratch/manifest.json"
+    archive_volume backup "${compose[@]}" < "$scratch/manifest.json" > "$scratch/artifacts.tar"
     partial=$(mktemp -- "$2.partial.XXXXXXXX")
     tar -C "$scratch" -cf - postgres.dump artifacts.tar |
       age --encrypt --recipient "$PASSAGE_BACKUP_RECIPIENT" > "$partial"
@@ -81,11 +92,14 @@ case $operation in
     active_project=$("${compose[@]}" config --format json |
       python3 -c 'import json, sys; print(json.load(sys.stdin)["name"])')
     [[ $2 != "$active_project" ]] || fail "Restore requires a different Compose project"
+    volumes=$(docker volume ls --format '{{.Name}}')
     for volume in "$2"_postgres "$2"_artifacts; do
-      if docker volume inspect "$volume" >/dev/null 2>&1; then
+      if [[ $'\n'$volumes$'\n' == *$'\n'"$volume"$'\n'* ]]; then
         fail "Restore refuses existing volume $volume"
       fi
     done
+    existing=$(docker container ls -aq --filter "label=com.docker.compose.project=$2")
+    [[ -z $existing ]] || fail "Restore requires a fresh Compose project"
     age --decrypt --identity "$PASSAGE_BACKUP_IDENTITY" "$3" > "$scratch/bundle.tar"
     tar -xOf "$scratch/bundle.tar" postgres.dump > "$scratch/postgres.dump"
     tar -xOf "$scratch/bundle.tar" artifacts.tar > "$scratch/artifacts.tar"
@@ -94,6 +108,8 @@ case $operation in
     "${restore_compose[@]}" exec -T db sh -c 'exec pg_restore --no-owner --no-privileges --exit-on-error --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
       < "$scratch/postgres.dump"
     archive_volume restore "${restore_compose[@]}" < "$scratch/artifacts.tar"
+    manifest "${restore_compose[@]}" > "$scratch/manifest.json"
+    archive_volume verify "${restore_compose[@]}" < "$scratch/manifest.json"
     printf 'Restored %s into Compose project %s\n' "$3" "$2"
     ;;
   *) fail "Usage: $0 backup DEST.age | restore NEW_COMPOSE_PROJECT BACKUP.age" ;;

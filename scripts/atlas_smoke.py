@@ -227,12 +227,13 @@ def verify(
     job_id: UUID,
     email: Path,
     expected_impact: str,
+    web: str = "http://127.0.0.1:3000",
 ) -> None:
     prefix = f"/api/v1/projects/{project_id}"
     job = wait_for_job(api, str(job_id))
     analysis = api.json(f"{prefix}/analyses/{job['result_id']}")
     version = analysis["world_version"]
-    snapshot = api.json(f"{prefix}/snapshot")
+    snapshot = api.json(f"{prefix}/snapshot?version={version}")
     prior = api.json(f"{prefix}/snapshot?version={version - 1}")
     event = snapshot["events"][-1]
     require(
@@ -285,6 +286,8 @@ def verify(
         f"Verified Atlas version {version}, proof {proof['proof_id']}, "
         f"impact {expected_impact}, analysis {duration:.1f} ms, model {model}."
     )
+    pinned = urlencode({"project": str(project_id), "version": version, "run": job["result_id"]})
+    print(f"{web.rstrip('/')}/twin?{pinned}")
 
 
 def main() -> None:
@@ -301,6 +304,7 @@ def main() -> None:
     )
     check.add_argument("project_id", type=UUID)
     check.add_argument("job_id", type=UUID)
+    check.add_argument("--web", help="Browser origin for the pinned result URL.")
     check.add_argument("--email", type=Path, default=REVISED_EMAIL)
     check.add_argument("--expected-impact", default="INFEASIBLE_IN_MODEL")
     args = parser.parse_args()
@@ -310,7 +314,8 @@ def main() -> None:
     elif args.command == "submit":
         print(submit(api, args.project_id, args.email, expect_queued=args.expect_queued))
     else:
-        verify(api, args.project_id, args.job_id, args.email, args.expected_impact)
+        web = args.web or (args.api if args.api.startswith("https://") else "http://127.0.0.1:3000")
+        verify(api, args.project_id, args.job_id, args.email, args.expected_impact, web)
 
 
 if __name__ == "__main__":

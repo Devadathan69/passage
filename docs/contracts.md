@@ -51,7 +51,7 @@ Each tool returns a typed result or an `ErrorResponse`. The SDK may put a union 
 | --- | --- |
 | `build_twin`, `get_job_status` | `JobStatus` with an operation and persisted result reference |
 | `query_twin_at_time` | `ProjectSnapshot` |
-| `update_observation` | `ObservationProposal` |
+| `update_observation` | `JobStatus`, with an `ObservationProposal` available when ready |
 | `assess_move_in` | `MotionPlanningResult` |
 | `find_access_windows` | `AccessWindowResult` |
 | `discover_dependencies` | `DependencyDiscoveryResult` |

@@ -5,6 +5,7 @@ import argparse
 import uvicorn
 from sqlalchemy.orm import sessionmaker
 
+from passage.api.limits import RequestRateLimit
 from passage.application.access import require_project_access
 from passage.application.errors import PassageError
 from passage.application.projects import ProjectService
@@ -34,7 +35,10 @@ def main() -> None:
             server.run(transport="stdio")
         else:
             uvicorn.run(
-                authenticated_http(server.streamable_http_app(), settings),
+                RequestRateLimit(
+                    authenticated_http(server.streamable_http_app(), settings),
+                    requests_per_minute=settings.requests_per_minute,
+                ),
                 host=settings.mcp_host,
                 port=settings.mcp_port,
                 access_log=False,

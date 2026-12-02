@@ -21,6 +21,7 @@ from passage.persistence.models import ProjectRow
 from passage.settings import Settings
 
 from .errors import error_response, install_handlers
+from .limits import RequestRateLimit
 from .live import router as live_router
 from .routes import router
 from .session import router as session_router
@@ -79,6 +80,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return response
 
+    app.add_middleware(RequestRateLimit, requests_per_minute=config.requests_per_minute)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=config.allowed_origins,

@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import sys
@@ -18,19 +19,38 @@ def digest_for(path: str) -> str:
     return match[2]
 
 
+def registered_files(root: Path):
+    if root.is_symlink():
+        raise ValueError("The artifact root must be a directory")
+    paths = {}
+    for entry in json.load(sys.stdin):
+        digest = entry["digest"]
+        name = f"{digest[:2]}/{digest}"
+        digest_for(name)
+        size = entry["size"]
+        if name in paths and paths[name] != size:
+            raise ValueError("Registered artifact sizes disagree")
+        paths[name] = size
+    for name, size in sorted(paths.items()):
+        path = root / name
+        if path.is_symlink() or path.parent.is_symlink() or not path.is_file():
+            raise ValueError("A registered artifact is missing")
+        with path.open("rb") as source:
+            if path.stat().st_size != size or hashlib.file_digest(source, "sha256").hexdigest() != digest_for(name):
+                raise ValueError("Registered artifact size or checksum does not match")
+            source.seek(0)
+            yield name, path, source
+
+
 def backup(root: Path) -> None:
     with tarfile.open(fileobj=sys.stdout.buffer, mode="w|") as archive:
-        for path in sorted(root.glob("*/*")):
-            name = path.relative_to(root).as_posix()
-            if not OBJECT_PATH.fullmatch(name):
-                continue
-            if path.is_symlink() or path.parent.is_symlink() or not path.is_file():
-                raise ValueError("Unexpected entry in artifact volume")
-            with path.open("rb") as source:
-                if hashlib.file_digest(source, "sha256").hexdigest() != digest_for(name):
-                    raise ValueError("Artifact volume checksum mismatch")
-                source.seek(0)
-                archive.addfile(archive.gettarinfo(path, name), source)
+        for name, path, source in registered_files(root):
+            archive.addfile(archive.gettarinfo(path, name), source)
+
+
+def verify(root: Path) -> None:
+    for _ in registered_files(root):
+        pass
 
 
 def restore(root: Path) -> None:
@@ -55,11 +75,11 @@ def restore(root: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("backup", "restore"))
+    parser.add_argument("operation", choices=("backup", "restore", "verify"))
     parser.add_argument("root", type=Path)
     args = parser.parse_args()
     os.umask(0o077)
-    operation = backup if args.operation == "backup" else restore
+    operation = {"backup": backup, "restore": restore, "verify": verify}[args.operation]
     operation(args.root)
 
 
