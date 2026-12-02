@@ -7,9 +7,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from passage.contracts.world import Project, ProjectCreate, ProjectList
 from passage.persistence.models import ProjectRow
+from passage.persistence.platform import PlatformStore
 from passage.persistence.projects import ProjectRepository
-
-from .errors import PassageError
 
 
 def to_contract(row: ProjectRow) -> Project:
@@ -29,7 +28,7 @@ class ProjectService:
     def __init__(self, sessions: sessionmaker[Session]) -> None:
         self.sessions = sessions
 
-    def create_project(self, request: ProjectCreate) -> Project:
+    def create_project(self, request: ProjectCreate, principal: str | None = None) -> Project:
         with self.sessions.begin() as session:
             row = ProjectRow(
                 id=uuid4(),
@@ -42,21 +41,26 @@ class ProjectService:
                 created_at=datetime.now(UTC),
             )
             ProjectRepository(session).insert(row)
+            if principal is not None:
+                PlatformStore(session).grant_access(row.id, principal, "owner")
             return to_contract(row)
 
-    def get_project(self, project_id: UUID) -> Project:
+    def get_project(self, project_id: UUID, principal: str | None = None) -> Project:
         with self.sessions() as session:
-            row = ProjectRepository(session).get(project_id)
-            if row is None:
-                raise PassageError(
-                    404, "NOT_FOUND", "Project was not found.", project_id=project_id
-                )
-            return to_contract(row)
+            store = PlatformStore(session)
+            store.ensure_access(project_id, principal)
+            return store.get_project(project_id)
 
-    def list_projects(self, *, limit: int, offset: int) -> ProjectList:
+    def list_projects(self, *, limit: int, offset: int, principal: str | None = None) -> ProjectList:
         with self.sessions() as session:
-            rows = ProjectRepository(session).list(limit=limit + 1, offset=offset)
-            return ProjectList(
-                projects=[to_contract(row) for row in rows[:limit]],
-                next_offset=offset + limit if len(rows) > limit else None,
-            )
+            return PlatformStore(session).list_projects(principal, limit=limit, offset=offset)
+
+    def grant_access(
+        self, project_id: UUID, principal: str | None, member: str, role: str,
+    ) -> None:
+        with self.sessions.begin() as session:
+            store = PlatformStore(session)
+            store.ensure_access(project_id, principal, owner=True)
+            store.grant_access(project_id, member, role)
+            store.audit(project_id, "MEMBERSHIP_UPDATED", principal=principal,
+                        details={"member": member, "role": role})

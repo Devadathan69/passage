@@ -1,9 +1,10 @@
 """Environment-only runtime configuration."""
 
+import re
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr, field_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,6 +19,8 @@ class Settings(BaseSettings):
         "postgresql+psycopg://passage:passage-local@127.0.0.1:5432/passage"
     )
     app_secret: SecretStr = SecretStr("")
+    principal_tokens: dict[str, SecretStr] = {}
+    mcp_stdio_token: SecretStr = SecretStr("")
     allow_local_project_access: bool = False
     artifact_root: Path = ROOT / "var" / "artifacts"
     allowed_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
@@ -29,6 +32,19 @@ class Settings(BaseSettings):
     mcp_port: int = 8001
     mcp_allowed_hosts: list[str] = ["127.0.0.1:*", "localhost:*"]
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    @model_validator(mode="after")
+    def validate_principals(self) -> "Settings":
+        tokens = [token.get_secret_value() for token in self.principal_tokens.values()]
+        legacy = self.app_secret.get_secret_value()
+        if any(not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", name) or name == "legacy"
+               for name in self.principal_tokens):
+            raise ValueError("Invalid project principal name")
+        if any(len(token) < 24 or any(char.isspace() for char in token) for token in tokens):
+            raise ValueError("Project tokens must have at least 24 non-whitespace characters")
+        if len(set(tokens)) != len(tokens) or (legacy and legacy in tokens):
+            raise ValueError("Each project principal must have a distinct token")
+        return self
 
     @field_validator("database_url")
     @classmethod

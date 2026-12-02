@@ -12,7 +12,7 @@ from passage.logging import configure_logging
 from passage.persistence.database import make_engine
 from passage.settings import Settings
 
-from .server import authenticated_http, create_server
+from .server import authenticated_http, create_server, mcp_principal
 
 
 def main() -> None:
@@ -22,9 +22,9 @@ def main() -> None:
     settings = Settings()
     configure_logging(settings.log_level)
     if args.transport == "stdio":
-        secret = settings.app_secret.get_secret_value()
+        secret = settings.mcp_stdio_token.get_secret_value() or settings.app_secret.get_secret_value()
         try:
-            require_project_access(settings, f"Bearer {secret}" if secret else None)
+            mcp_principal.set(require_project_access(settings, f"Bearer {secret}" if secret else None))
         except PassageError as error:
             parser.exit(1, f"{error.response.message}\n")
     engine = make_engine(settings)
