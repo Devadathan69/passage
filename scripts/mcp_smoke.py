@@ -86,12 +86,24 @@ async def check(args: argparse.Namespace) -> None:
             project["project"]["world_version"] == project["world_version"],
             "MCP project version does not match the envelope.",
         )
+        malformed = await session.call_tool(
+            "get_job_status", {"request": {"project_id": "invalid-fixture-project", "job_id": project_id}}
+        )
+        require(
+            malformed.isError and tool_payload(malformed).get("code") == "VALIDATION_ERROR"
+            and "invalid-fixture-project" not in str(malformed.model_dump()),
+            "MCP did not return a redacted structured validation error.",
+        )
         if args.job_id:
             job_id = str(args.job_id)
-            result = await session.call_tool(
-                "get_job_status", {"request": {"project_id": project_id, "job_id": job_id}}
-            )
-            job = tool_payload(result)
+            for delay in (0.2, 0.4, 0.8, 1.6, 3, 5, 5, 5):
+                result = await session.call_tool(
+                    "get_job_status", {"request": {"project_id": project_id, "job_id": job_id}}
+                )
+                job = tool_payload(result)
+                if result.isError or job.get("status") not in {"QUEUED", "RUNNING", "FAILED_RETRYABLE"}:
+                    break
+                await asyncio.sleep(delay)
             rest = ApiClient(args.api)
             require(
                 not result.isError and job == rest.json(f"/api/v1/jobs/{job_id}"),
