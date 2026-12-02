@@ -6,7 +6,7 @@ import csv
 import hashlib
 import re
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -15,23 +15,31 @@ from uuid import UUID, uuid4, uuid5
 from pydantic import Field
 
 from passage.application.errors import PassageError, unavailable
-from passage.contracts.common import Contract, NonEmpty, Point3
-from passage.contracts.evidence import Artifact, EvidenceLocator, EvidenceReference, WholeArtifact
-from passage.contracts.geometry import IfcImportInput
+from passage.contracts.common import Contract, NonEmpty, Point3, TimeInterval
+from passage.contracts.evidence import (
+    Artifact,
+    EvidenceLocator,
+    EvidenceReference,
+    TimeLocator,
+    WholeArtifact,
+)
+from passage.contracts.geometry import GeometryImportResult, IfcImportInput
 from passage.contracts.schedule import DeliveryEvent, PurchaseOrderLine
 from passage.contracts.snapshot import ProjectSnapshot
 from passage.contracts.world import EntityAlias, Project
 from passage.ingestion.documents import (
     DATE,
-    ESTIMATE,
     MAX_TEXT_LENGTH,
+    SUPERSEDED_ESTIMATE,
     TextSource,
+    arrival_clause,
     email_source,
     pdf_source,
     purchase_rows,
     read_arrival,
 )
-from passage.providers import ProviderUsage, StructuredExtractionProvider
+from passage.ingestion.native import run_parser
+from passage.providers import ProviderStatus, ProviderUsage, StructuredExtractionProvider
 from passage.storage.local import LocalArtifactStore
 from passage.storage.validation import MAX_UPLOAD_BYTES, validate_artifact
 
@@ -49,12 +57,14 @@ class ImportReviewRequired(PassageError):
         evidence: list[EvidenceReference] | None = None,
         extraction_candidate: ArrivalCandidate | None = None,
         provider_usage: ProviderUsage | None = None,
+        provider_status: ProviderStatus | None = None,
     ):
         super().__init__(409, "CONFLICT", message, project_id=project_id)
         self.candidate_entity_ids = candidate_entity_ids
         self.evidence = evidence or []
         self.extraction_candidate = extraction_candidate
         self.provider_usage = provider_usage
+        self.provider_status = provider_status
 
 
 @dataclass(frozen=True)
@@ -333,10 +343,6 @@ def _apply_ifc(
     options: IfcOptions,
     storage: LocalArtifactStore,
 ) -> Artifact:
-    try:
-        from passage.intelligence.bim import glb_bytes, parse_ifc
-    except ImportError as error:
-        raise unavailable() from error
     active = {
         entity.entity_id: entity
         for entity in snapshot.entities
@@ -345,7 +351,7 @@ def _apply_ifc(
     bindings = {}
     for entity in active.values():
         for alias in entity.aliases:
-            if alias.external_system == "IFC" and alias.resolution_status in RESOLVED:
+            if alias.external_system.casefold() == "ifc" and alias.resolution_status in RESOLVED:
                 assigned = bindings.setdefault(alias.external_id, entity.entity_id)
                 if assigned != entity.entity_id:
                     raise ImportReviewRequired(
@@ -369,26 +375,30 @@ def _apply_ifc(
         )
 
     with TemporaryDirectory() as directory:
-        path = Path(directory) / "source.ifc"
+        root = Path(directory)
+        path = root / "source.ifc"
         path.write_bytes(content)
-        result = parse_ifc(
-            IfcImportInput(
-                project_id=snapshot.project_id,
-                world_version=snapshot.world_version,
-                artifact=artifact,
-                source_path=path,
-                storey_global_id=options.storey_global_id,
-                local_origin=options.local_origin or snapshot.project.origin,
-                entity_bindings=bindings,
-                declared_complete_storey=options.declared_complete_storey,
+        request = IfcImportInput(
+            project_id=snapshot.project_id,
+            world_version=snapshot.world_version,
+            artifact=artifact,
+            source_path=path,
+            storey_global_id=options.storey_global_id,
+            local_origin=options.local_origin or snapshot.project.origin,
+            entity_bindings=bindings,
+            declared_complete_storey=options.declared_complete_storey,
+        )
+        (root / "request.json").write_text(request.model_dump_json(), encoding="utf-8")
+        run_parser("ifc", root)
+        result = GeometryImportResult.model_validate_json((root / "result.json").read_bytes())
+        model_path = root / "model.glb"
+        if result.status != "COMPLETE" or result.manifest is None or not model_path.is_file():
+            raise ImportReviewRequired(
+                snapshot.project_id,
+                "IFC needs a supported floor, complete planning coverage and exact identity bindings.",
+                evidence=result.evidence,
             )
-        )
-    if result.status != "COMPLETE" or result.manifest is None or not result.meshes:
-        raise ImportReviewRequired(
-            snapshot.project_id,
-            "IFC needs a supported floor, complete planning coverage and exact identity bindings.",
-            evidence=result.evidence,
-        )
+        content = model_path.read_bytes()
     imported_guids = {ref.locator.ifc_global_id for ref in result.evidence}
     if options.entity_bindings.keys() - imported_guids:
         raise ImportReviewRequired(
@@ -402,7 +412,7 @@ def _apply_ifc(
         world_version=snapshot.world_version,
         kind="GLB",
         filename=f"{artifact.artifact_id}.glb",
-        content=glb_bytes(result.meshes),
+        content=content,
         synthetic=artifact.synthetic,
         source="IFC mesh conversion",
         derived_from_artifact_id=artifact.artifact_id,
@@ -413,7 +423,7 @@ def _apply_ifc(
         entity = active[ref.locator.entity_id]
         guid = ref.locator.ifc_global_id
         if not any(
-            alias.external_system == "IFC"
+            alias.external_system.casefold() == "ifc"
             and alias.external_id == guid
             and alias.resolution_status in RESOLVED
             for alias in entity.aliases
@@ -533,18 +543,23 @@ def _apply_eta(
         sources = [TextSource(raw, WholeArtifact(), raw)]
 
     found = []
+    date_mentions = 0
+    superseded = any(SUPERSEDED_ESTIMATE.search(source.text) for source in sources)
     for source in sources:
         offset = 0
         for line in source.text.splitlines(keepends=True):
-            if ESTIMATE.search(line):
-                for match in DATE.finditer(line):
+            for match in DATE.finditer(line):
+                date_mentions += 1
+                if clause := arrival_clause(match):
                     locator = source.locate(offset + match.start(), offset + match.end())
                     found.append(
-                        (line, match, _evidence(snapshot, artifact, "arrival_estimate", locator))
+                        (clause, match, _evidence(snapshot, artifact, "arrival_estimate", locator))
                     )
             offset += len(line)
-    if len(found) != 1:
-        candidate, source_evidence, usage = _suggest_arrival(snapshot, artifact, sources, provider)
+    if len(found) != 1 or date_mentions != 1 or superseded:
+        candidate, source_evidence, usage, status = _suggest_arrival(
+            snapshot, artifact, sources, provider
+        )
         raise ImportReviewRequired(
             snapshot.project_id,
             "Source evidence must identify one explicit arrival estimate.",
@@ -555,6 +570,7 @@ def _apply_eta(
             ],
             extraction_candidate=candidate,
             provider_usage=usage,
+            provider_status=status,
         )
 
     context, date_match, evidence = found[0]
@@ -570,16 +586,19 @@ def _apply_eta(
         for asset_id, tags in known_asset_ids.items()
         if any(_mentions(context, tag) for tag in tags)
     }
-    if explicit_lines:
-        options = explicit_lines
-    elif explicit_orders:
-        options = [
+    options = (
+        [
             line
-            for line in explicit_orders
-            if not named_assets or line.equipment_id in named_assets
+            for line in snapshot.order_lines
+            if (not explicit_lines or line in explicit_lines)
+            and (not explicit_orders or line in explicit_orders)
+            and (not named_assets or line.equipment_id in named_assets)
         ]
-    else:
-        options = [line for line in snapshot.order_lines if line.equipment_id in named_assets]
+        if explicit_lines or explicit_orders or named_assets
+        else []
+    )
+    mentioned_order_refs = {_key(line.order_reference) for line in explicit_orders}
+    mentioned_line_refs = {_key(line.line_reference) for line in explicit_lines}
     unfamiliar_tags = [
         tag
         for tag in re.findall(r"\bASSET-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*", context, re.IGNORECASE)
@@ -599,29 +618,82 @@ def _apply_eta(
         or options[0].equipment_id not in known_asset_ids
         or unfamiliar_tags
         or unfamiliar_purchase_refs
+        or len(mentioned_order_refs) > 1
+        or len(mentioned_line_refs) > 1
         or (named_assets and named_assets != {options[0].equipment_id})
     ):
         raise ImportReviewRequired(
             snapshot.project_id,
             "Arrival estimate needs a consistent purchase line and asset match.",
             candidate_entity_ids=tuple(
-                sorted(named_assets | {line.equipment_id for line in options})
+                sorted(
+                    named_assets
+                    | {line.equipment_id for line in (*options, *explicit_lines, *explicit_orders)}
+                )
             ),
             evidence=[evidence],
         )
-    arrival = read_arrival(date_match, snapshot.project.timezone)
+    try:
+        arrival = read_arrival(date_match, snapshot.project.timezone)
+    except ValueError as error:
+        raise ImportReviewRequired(
+            snapshot.project_id,
+            "Arrival timing needs a supported unambiguous date and time.",
+            evidence=[evidence],
+        ) from error
     line_id = options[0].order_line_id
-    recorded_at = min(timestamp, artifact.uploaded_at) if timestamp else artifact.uploaded_at
+    recorded_at = artifact.uploaded_at
     source_refs = [evidence]
     if reported_at_locator:
         source_refs.insert(
             0, _evidence(snapshot, artifact, "supplier_reported_at", reported_at_locator)
         )
+    existing = [event for event in snapshot.deliveries if event.order_line_id == line_id]
+    if any(event.kind == "DELIVERED" for event in existing):
+        raise ImportReviewRequired(
+            snapshot.project_id,
+            "An actual delivery is already recorded for this line.",
+            evidence=[evidence],
+        )
+    issued_at = {
+        ref.evidence_id: ref.locator.interval.start
+        for ref in snapshot.evidence
+        if ref.source_kind == "supplier_issued_instant" and isinstance(ref.locator, TimeLocator)
+    }
+    latest_issued = max(
+        (issued_at[key] for event in existing for key in event.evidence_ids if key in issued_at),
+        default=None,
+    )
+    if timestamp and latest_issued and timestamp < latest_issued:
+        raise ImportReviewRequired(
+            snapshot.project_id,
+            "This supplier message predates a recorded revision.",
+            evidence=[evidence],
+        )
+    if timestamp:
+        source_refs.insert(
+            0,
+            _evidence(
+                snapshot,
+                artifact,
+                "supplier_issued_instant",
+                TimeLocator(
+                    type="time_interval",
+                    interval=TimeInterval(
+                        start=timestamp, end=timestamp + timedelta(microseconds=1)
+                    ),
+                ),
+            ),
+        )
     evidence_ids = [ref.evidence_id for ref in source_refs]
     same_time = [
         delivery
-        for delivery in snapshot.deliveries
-        if delivery.order_line_id == line_id and delivery.recorded_at == recorded_at
+        for delivery in existing
+        if delivery.recorded_at == recorded_at
+        or (
+            timestamp is not None
+            and timestamp in {issued_at.get(key) for key in delivery.evidence_ids}
+        )
     ]
     if any(
         delivery.expected_at != arrival.expected_at
@@ -640,7 +712,6 @@ def _apply_eta(
         for reference in source_refs:
             _attach_evidence(snapshot, reference)
         return
-    existing = [event for event in snapshot.deliveries if event.order_line_id == line_id]
     delivery = DeliveryEvent(
         project_id=snapshot.project_id,
         world_version=snapshot.world_version,
@@ -663,33 +734,37 @@ def _suggest_arrival(
     artifact: Artifact,
     sources: list[TextSource],
     provider: StructuredExtractionProvider | None,
-) -> tuple[ArrivalCandidate | None, list[EvidenceReference], ProviderUsage | None]:
+) -> tuple[
+    ArrivalCandidate | None, list[EvidenceReference], ProviderUsage | None, ProviderStatus | None
+]:
     if provider is None or not snapshot.project.synthetic or not artifact.synthetic:
-        return None, [], None
+        return None, [], None, None
     try:
         result = provider.extract("\n\n".join(source.text for source in sources), ArrivalCandidate)
     except PassageError:
-        return None, [], None
+        return None, [], None, "UNAVAILABLE"
+    if result.failure is not None:
+        return None, [], result.usage, result.failure
     candidate = result.candidate
     if candidate is None or not candidate.source_quote or not candidate.estimated_arrival:
-        return None, [], result.usage
+        return None, [], result.usage, "NO_CANDIDATE"
     try:
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", candidate.estimated_arrival):
             date.fromisoformat(candidate.estimated_arrival)
         elif datetime.fromisoformat(candidate.estimated_arrival).utcoffset() is None:
-            return None, [], result.usage
+            return None, [], result.usage, "INVALID_RESPONSE"
     except ValueError:
-        return None, [], result.usage
+        return None, [], result.usage, "INVALID_RESPONSE"
 
     quote = candidate.source_quote
     occurrences = [(source, source.text.find(quote)) for source in sources if quote in source.text]
     names = [value for value in (candidate.line_reference, candidate.asset_tag) if value]
     if len(occurrences) != 1 or not names or any(not _mentions(quote, name) for name in names):
-        return None, [], result.usage
+        return None, [], result.usage, "INVALID_RESPONSE"
     source, start = occurrences[0]
     if source.text.find(quote, start + len(quote)) >= 0:
-        return None, [], result.usage
+        return None, [], result.usage, "INVALID_RESPONSE"
     evidence = _evidence(
         snapshot, artifact, "arrival_estimate_candidate", source.locate(start, start + len(quote))
     )
-    return candidate, [evidence], result.usage
+    return candidate, [evidence], result.usage, "CANDIDATE"

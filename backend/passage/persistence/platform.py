@@ -262,8 +262,24 @@ class PlatformStore:
                 stored = {**existing.payload, "world_version": reference.world_version}
                 if stored != reference.model_dump(mode="json"):
                     raise _conflict(project_id, "The source reference is already registered.")
-        if set(event.evidence_ids) - evidence.keys():
-            raise _conflict(project_id, "The event refers to evidence missing from its snapshot.")
+        sources = {key for item in (*snapshot.events, event) for key in item.evidence_ids}
+        for record in (
+            *snapshot.facts, *snapshot.relationships, *snapshot.equipment, *snapshot.activities,
+            *snapshot.order_lines, *snapshot.deliveries, *snapshot.planned_site_changes,
+            *snapshot.movements, *(snapshot.geometry.elements if snapshot.geometry else []),
+        ):
+            sources.update(record.evidence_ids)
+        sources.update(alias.evidence_id for entity in snapshot.entities for alias in entity.aliases)
+        for observation in snapshot.observations:
+            for reference in observation.evidence:
+                sources.add(reference.evidence_id)
+                registered = evidence.get(reference.evidence_id)
+                if registered is not None and registered.model_dump(exclude={"world_version"}) != (
+                    reference.model_dump(exclude={"world_version"})
+                ):
+                    raise _conflict(project_id, "An observation disagrees with its registered evidence.")
+        if sources - evidence.keys():
+            raise _conflict(project_id, "A versioned record refers to evidence missing from its snapshot.")
         return new_evidence
 
     def commit_snapshot(
@@ -279,11 +295,8 @@ class PlatformStore:
             raise PassageError(422, "VALIDATION_ERROR", "The idempotency key is too long.")
         old_event = self.event_by_key(project_id, event.idempotency_key)
         if old_event is not None:
-            if (old_event.kind, old_event.layer, old_event.payload) != (
-                event.kind,
-                event.layer,
-                event.payload,
-            ):
+            request_fields = {"kind", "layer", "payload", "source", "effective_at", "evidence_ids"}
+            if old_event.model_dump(include=request_fields) != event.model_dump(include=request_fields):
                 raise _conflict(
                     project_id, "The event key was already used for a different change."
                 )
