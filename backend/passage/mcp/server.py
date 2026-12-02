@@ -4,9 +4,12 @@ from contextvars import ContextVar
 from uuid import UUID
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, TextContent, ToolAnnotations
+from pydantic import ValidationError
 from sqlalchemy.exc import DBAPIError, TimeoutError
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -15,6 +18,7 @@ from passage.application.access import require_project_access, unauthorized
 from passage.application.errors import PassageError, unavailable
 from passage.application.projects import ProjectService
 from passage.application.workflow import Workflow
+from passage.contracts.common import ErrorResponse
 from passage.contracts.mcp import ProjectLookupResult
 from passage.settings import Settings
 
@@ -30,8 +34,30 @@ def authorized_principal() -> str | None:
         raise unauthorized() from None
 
 
+class PassageMCP(FastMCP):
+    async def call_tool(self, name, arguments):
+        try:
+            result = await super().call_tool(name, arguments)
+        except ToolError as error:
+            invalid = isinstance(error.__cause__, ValidationError)
+            body = ErrorResponse(
+                code="VALIDATION_ERROR" if invalid else "HTTP_ERROR",
+                message="The tool input is invalid." if invalid else "The tool could not be called.",
+            )
+            return CallToolResult(
+                isError=True, structuredContent=body.model_dump(mode="json"),
+                content=[TextContent(type="text", text=body.message)],
+            )
+        if isinstance(result, tuple):
+            content, structured = result
+            body = structured.get("result", structured) if isinstance(structured, dict) else {}
+            if isinstance(body, dict) and body.get("status") == "ERROR":
+                return CallToolResult(isError=True, content=content, structuredContent=structured)
+        return result
+
+
 def create_server(projects: ProjectService, settings: Settings) -> FastMCP:
-    server = FastMCP(
+    server = PassageMCP(
         "PASSAGE",
         instructions="Read versioned PASSAGE records, evaluate modeled conditions and retrieve supporting evidence.",
         stateless_http=True,
@@ -45,9 +71,7 @@ def create_server(projects: ProjectService, settings: Settings) -> FastMCP:
 
     workflow = Workflow(projects.sessions, settings)
 
-    @server.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
-    def get_project(project_id: UUID) -> ProjectLookupResult:
-        """Read persisted project metadata by its canonical project UUID."""
+    def read_project(project_id: UUID) -> ProjectLookupResult:
         try:
             principal = authorized_principal()
             project = projects.get_project(project_id, principal)
@@ -68,6 +92,11 @@ def create_server(projects: ProjectService, settings: Settings) -> FastMCP:
             status="FOUND",
             project=project,
         )
+
+    @server.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+    async def get_project(project_id: UUID) -> ProjectLookupResult:
+        """Read persisted project metadata by its canonical project UUID."""
+        return await run_in_threadpool(read_project, project_id)
 
     register_tools(server, workflow, authorized_principal)
     return server

@@ -1,26 +1,33 @@
 """Tools backed by the same versioned application workflows as REST."""
 
+import json
 import logging
 from collections.abc import Callable
 from time import perf_counter
 from typing import TypeVar
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import JsonValue, ValidationError
 from sqlalchemy.exc import DBAPIError, TimeoutError
+from starlette.concurrency import run_in_threadpool
 
 from passage.application.commands import (
     AnalysisCommand,
     CaptureCommand,
     ImportCommand,
-    ScenarioCommand,
     ScenarioRunCommand,
 )
 from passage.application.errors import PassageError, unavailable
 from passage.application.jobs import evaluate_scenarios, load_scenarios, run_bundle
-from passage.application.queries import evidence_for, projected_snapshot, save_bundle, trace_for
+from passage.application.queries import (
+    evidence_for,
+    projected_snapshot,
+    proof_for,
+    save_bundle,
+    trace_for,
+)
 from passage.application.workflow import Principal, Workflow, invalid, safe_validation
 from passage.contracts.analysis import (
     AccessWindowInput,
@@ -33,7 +40,7 @@ from passage.contracts.analysis import (
     RecoveryScenario,
 )
 from passage.contracts.common import ErrorResponse, WorldVersion
-from passage.contracts.geometry import MotionPlanningResult, ObservationProposal
+from passage.contracts.geometry import MotionPlanningResult
 from passage.contracts.jobs import JobStatus
 from passage.contracts.mcp import (
     AccessWindowsRequest,
@@ -54,6 +61,8 @@ from passage.contracts.mcp import (
 )
 from passage.contracts.snapshot import ProjectSnapshot
 
+from .scope import scoped_snapshot
+
 logger = logging.getLogger("passage.mcp")
 T = TypeVar("T")
 READ = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
@@ -68,16 +77,19 @@ def movement(snapshot: ProjectSnapshot, equipment_id: UUID):
 
 
 def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], Principal]) -> None:
-    def call(project_id: UUID, operation: str, run: Callable[[], T]) -> T | ErrorResponse:
+    def invoke(project_id: UUID, operation: str, run: Callable[[], T]) -> T | ErrorResponse:
         start = perf_counter()
         try:
             result = run()
-            with workflow.project(project_id, principal()) as store:
-                store.audit(
-                    project_id, "MCP_" + operation, principal=principal(),
-                    world_version=getattr(result, "world_version", None),
-                    duration_ms=(perf_counter() - start) * 1000,
-                )
+            try:
+                with workflow.project(project_id, principal()) as store:
+                    store.audit(
+                        project_id, "MCP_" + operation, principal=principal(),
+                        world_version=getattr(result, "world_version", None),
+                        duration_ms=(perf_counter() - start) * 1000,
+                    )
+            except (DBAPIError, TimeoutError, PassageError):
+                logger.warning("tool_access_audit_unavailable", extra={"fields": {"operation": operation}})
             return result
         except PassageError as error:
             return error.response
@@ -91,6 +103,9 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
             logger.error("unexpected_tool_error", extra={"fields": {"type": type(error).__name__}})
             return ErrorResponse(code="INTERNAL_ERROR", message="The tool could not be completed.")
 
+    async def call(project_id: UUID, operation: str, run: Callable[[], T]) -> T | ErrorResponse:
+        return await run_in_threadpool(invoke, project_id, operation, run)
+
     def snapshot(project_id: UUID, version: int | None = None) -> ProjectSnapshot:
         with workflow.project(project_id, principal()) as store:
             return store.snapshot(project_id, version)
@@ -98,7 +113,7 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
     def analysis(request: AnalysisToolRequest) -> AnalysisBundle:
         with workflow.project(request.project_id, principal(), write=True) as store:
             source = store.snapshot(request.project_id, request.world_version)
-        result = run_bundle(source, AnalysisCommand(
+        result = run_bundle(workflow, source, AnalysisCommand(
             expected_world_version=source.world_version, effective_at=request.effective_at,
             entity_ids=request.entity_ids,
         ))
@@ -106,7 +121,7 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
             return save_bundle(store, result)
 
     @server.tool(annotations=COMPUTE)
-    def build_twin(
+    async def build_twin(
         request: BuildTwinRequest, options: dict[str, JsonValue] | None = None,
         idempotency_key: str | None = None, expected_world_version: WorldVersion | None = None,
     ) -> JobStatus | ErrorResponse:
@@ -125,28 +140,30 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
                 expected_world_version=version, artifact_ids=request.artifact_ids,
                 options=import_options, idempotency_key=idempotency_key,
             ))
-        return call(request.project_id, "BUILD_TWIN", run)
+        return await call(request.project_id, "BUILD_TWIN", run)
 
     @server.tool(annotations=READ)
-    def query_twin_at_time(request: QueryTwinRequest) -> ProjectSnapshot | ErrorResponse:
+    async def query_twin_at_time(request: QueryTwinRequest) -> ProjectSnapshot | ErrorResponse:
         """Read a pinned project snapshot and project its geometry at a given time."""
-        return call(request.project_id, "QUERY_TWIN", lambda: projected_snapshot(
-            snapshot(request.project_id, request.world_version), request.effective_at,
-        ))
+        def run() -> ProjectSnapshot:
+            return scoped_snapshot(projected_snapshot(
+                snapshot(request.project_id, request.world_version), request.effective_at,
+            ), request.entity_ids)
+        return await call(request.project_id, "QUERY_TWIN", run)
 
     @server.tool(annotations=COMPUTE)
-    def update_observation(request: UpdateObservationRequest) -> ObservationProposal | ErrorResponse:
-        """Create a reviewable proposal from a registered object-only photo."""
-        def run() -> ObservationProposal:
-            return workflow.capture(request.project_id, principal(), CaptureCommand(
+    async def update_observation(request: UpdateObservationRequest) -> JobStatus | ErrorResponse:
+        """Queue calibrated photo processing and poll for the stored proposal."""
+        def run() -> JobStatus:
+            return workflow.queue_capture(request.project_id, principal(), CaptureCommand(
                 expected_version=request.world_version, artifact_id=request.artifact_id,
                 observed_at=request.observed_at, calibration_markers=request.calibration_markers,
                 entity_hints=request.entity_hints,
             ))
-        return call(request.project_id, "UPDATE_OBSERVATION", run)
+        return await call(request.project_id, "UPDATE_OBSERVATION", run)
 
     @server.tool(annotations=READ)
-    def assess_move_in(request: MoveInRequest) -> MotionPlanningResult | ErrorResponse:
+    async def assess_move_in(request: MoveInRequest) -> MotionPlanningResult | ErrorResponse:
         """Check the full equipment envelope and movement path against modeled geometry."""
         from passage.intelligence.spatial import plan_move
         from passage.intelligence.spatial.state import motion_input
@@ -160,10 +177,10 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
                     "vertical_limit_m": min(arguments.vertical_limit_m, request.vertical_limit_m),
                 })
             return plan_move(arguments)
-        return call(request.project_id, "ASSESS_MOVE_IN", run)
+        return await call(request.project_id, "ASSESS_MOVE_IN", run)
 
     @server.tool(annotations=READ)
-    def find_access_windows(request: AccessWindowsRequest) -> AccessWindowResult | ErrorResponse:
+    async def find_access_windows(request: AccessWindowsRequest) -> AccessWindowResult | ErrorResponse:
         """Find feasible intervals for the full duration of an equipment move."""
         from passage.intelligence.spatial import find_access_windows as calculate
         from passage.intelligence.temporal import arrival_for
@@ -176,20 +193,23 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
                 start=request.start, target=request.target,
                 earliest_arrival=arrival_for(source, request.equipment_id),
             ))
-        return call(request.project_id, "ACCESS_WINDOWS", run)
+        return await call(request.project_id, "ACCESS_WINDOWS", run)
 
     @server.tool(annotations=COMPUTE)
-    def discover_dependencies(request: AnalysisToolRequest) -> DependencyDiscoveryResult | ErrorResponse:
+    async def discover_dependencies(request: AnalysisToolRequest) -> DependencyDiscoveryResult | ErrorResponse:
         """Discover and record versioned evidence-backed dependencies."""
         def run() -> DependencyDiscoveryResult:
             result = analysis(request).discovery
             if result is None:
                 raise invalid("No dependency result is available.", request.project_id)
-            return result
-        return call(request.project_id, "DISCOVER_DEPENDENCIES", run)
+            with workflow.project(request.project_id, principal()) as store:
+                return result.model_copy(update={
+                    "proofs": [proof_for(store, request.project_id, proof.proof_id) for proof in result.proofs],
+                })
+        return await call(request.project_id, "DISCOVER_DEPENDENCIES", run)
 
     @server.tool(annotations=COMPUTE)
-    def detect_anomalies(request: AnalysisToolRequest) -> ConstraintCheckResult | ErrorResponse:
+    async def detect_anomalies(request: AnalysisToolRequest) -> ConstraintCheckResult | ErrorResponse:
         """Return modeled findings from the recorded reasoning pipeline."""
         def run() -> ConstraintCheckResult:
             result = analysis(request)
@@ -197,18 +217,18 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
                 project_id=result.project_id, world_version=result.world_version, status=result.status,
                 findings=result.finding_records, limitations=result.limitations,
             )
-        return call(request.project_id, "DETECT_ANOMALIES", run)
+        return await call(request.project_id, "DETECT_ANOMALIES", run)
 
     @server.tool(annotations=READ)
-    def trace_root_cause(request: TraceRootCauseRequest) -> RootCauseTrace | ErrorResponse:
+    async def trace_root_cause(request: TraceRootCauseRequest) -> RootCauseTrace | ErrorResponse:
         """Trace a recorded finding to source evidence and supported relationships."""
         def run() -> RootCauseTrace:
             with workflow.project(request.project_id, principal()) as store:
                 return trace_for(store, request.project_id, request.finding_id)
-        return call(request.project_id, "TRACE_ROOT_CAUSE", run)
+        return await call(request.project_id, "TRACE_ROOT_CAUSE", run)
 
     @server.tool(annotations=COMPUTE)
-    def analyze_impact(request: AnalyzeImpactRequest) -> ImpactAnalysisResult | ErrorResponse:
+    async def analyze_impact(request: AnalyzeImpactRequest) -> ImpactAnalysisResult | ErrorResponse:
         """Evaluate impact on the selected version and optional hypothetical changes."""
         def run() -> ImpactAnalysisResult:
             source = snapshot(request.project_id, request.world_version)
@@ -226,7 +246,7 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
             if changes:
                 from passage.intelligence.temporal import changed_snapshot
 
-                result = run_bundle(changed_snapshot(source, changes), AnalysisCommand(
+                result = run_bundle(workflow, changed_snapshot(source, changes), AnalysisCommand(
                     expected_world_version=source.world_version, effective_at=request.effective_at,
                     entity_ids=request.entity_ids,
                 )).impact
@@ -234,11 +254,23 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
                 result = analysis(request).impact
             if result is None:
                 raise invalid("No impact result is available.", request.project_id)
+            if changes:
+                references = {item.evidence_id for change in changes for item in source.evidence
+                              if item.evidence_id in change.evidence_ids}
+                evidence = {item.evidence_id: item for item in result.evidence}
+                evidence.update((item.evidence_id, item) for item in source.evidence
+                                if item.evidence_id in references)
+                label = f"scenario {request.scenario_id}" if request.scenario_id else "inline changes"
+                result = result.model_copy(update={
+                    "evidence": list(evidence.values()),
+                    "assumptions": [*result.assumptions,
+                                    f"Hypothetical {label} against project version {source.world_version}."],
+                })
             return result
-        return call(request.project_id, "ANALYZE_IMPACT", run)
+        return await call(request.project_id, "ANALYZE_IMPACT", run)
 
     @server.tool(annotations=COMPUTE)
-    def simulate_change(request: SimulateChangeRequest) -> ScenarioEvaluation | ErrorResponse:
+    async def simulate_change(request: SimulateChangeRequest) -> ScenarioEvaluation | ErrorResponse:
         """Persist and evaluate an isolated change proposal without editing the project plan."""
         from passage.intelligence.spatial import plan_move
         from passage.intelligence.spatial.state import motion_input
@@ -248,7 +280,7 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
             with workflow.project(request.project_id, principal(), write=True) as store:
                 source = store.snapshot(request.project_id, request.parent_version)
             branch = changed_snapshot(source, request.changes)
-            analysis_result = run_bundle(branch)
+            analysis_result = run_bundle(workflow, branch)
             routes = []
             limits = [*analysis_result.limitations, "Route checks apply at each projected start."]
             if analysis_result.impact:
@@ -261,21 +293,32 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
                         routes.append(plan_move(motion_input(branch, move, when)))
                     except ValueError:
                         limits.append("Some alternative movements lack sufficient modeling coverage.")
-            scenario = workflow.create_scenario(request.project_id, principal(), ScenarioCommand(
+            request_key = json.dumps(request.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+            scenario = RecoveryScenario(
+                project_id=request.project_id, world_version=request.parent_version,
                 parent_version=request.parent_version, changes=request.changes,
-            ))
+                scenario_id=uuid5(request.project_id, "simulation:" + request_key),
+                review_status="REVIEW_REQUIRED",
+            )
             result = ScenarioEvaluation(
                 project_id=request.project_id, world_version=request.parent_version, scenario=scenario,
                 route_results=routes, schedule_result=analysis_result.impact, limitations=limits,
             )
             with workflow.project(request.project_id, principal(), write=True) as store:
+                store.get_project(request.project_id, lock=True)
+                if previous := store.maybe_record(request.project_id, "simulation", scenario.scenario_id):
+                    return ScenarioEvaluation.model_validate(previous.payload)
+                store.put_record(request.project_id, request.parent_version, "scenario", scenario.scenario_id,
+                                 scenario.model_dump(mode="json"))
                 store.put_record(request.project_id, request.parent_version, "simulation", scenario.scenario_id,
                                  result.model_dump(mode="json"))
+                store.audit(request.project_id, "SCENARIO_SIMULATED", principal=principal(),
+                            world_version=request.parent_version, details={"scenario_id": str(scenario.scenario_id)})
             return result
-        return call(request.project_id, "SIMULATE_CHANGE", run)
+        return await call(request.project_id, "SIMULATE_CHANGE", run)
 
     @server.tool(annotations=COMPUTE)
-    def optimize_recovery(request: OptimizeRecoveryRequest) -> RecoveryResult | ErrorResponse:
+    async def optimize_recovery(request: OptimizeRecoveryRequest) -> RecoveryResult | ErrorResponse:
         """Verify saved candidates against supplied, evidence-backed permission windows."""
         def run() -> RecoveryResult:
             with workflow.project(request.project_id, principal(), write=True) as store:
@@ -289,27 +332,36 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
                     "permitted_windows": request.constraints.get("permitted_windows", []),
                 })
                 candidates = load_scenarios(store, request.project_id, request.scenario_id, options)
-            result = evaluate_scenarios(
-                source, candidates, options,
-                constraints=sorted(set(request.constraints) - {"candidate_ids", "permitted_windows"}),
-            )
+            constraints = sorted(set(request.constraints) - {"candidate_ids", "permitted_windows"})
+            inputs = {"options": options.model_dump(mode="json"), "constraints": constraints,
+                      "scenarios": [item.model_dump(mode="json") for item in candidates]}
+            key = json.dumps(inputs, sort_keys=True, separators=(",", ":"))
+            run_id = uuid5(request.project_id, "recovery:" + key)
+            result = evaluate_scenarios(source, candidates, options, constraints=constraints)
             with workflow.project(request.project_id, principal(), write=True) as store:
-                store.put_record(request.project_id, source.world_version, "recovery", request.scenario_id,
-                                 result.model_dump(mode="json"), replace=True)
+                store.get_project(request.project_id, lock=True)
+                if previous := store.maybe_record(request.project_id, "recovery", run_id):
+                    return RecoveryResult.model_validate(previous.payload["result"])
+                store.put_record(
+                    request.project_id, source.world_version, "recovery", run_id,
+                    {"inputs": inputs, "result": result.model_dump(mode="json")},
+                )
+                store.audit(request.project_id, "RECOVERY_EVALUATED", principal=principal(),
+                            world_version=source.world_version, details={"run_id": str(run_id)})
             return result
-        return call(request.project_id, "OPTIMIZE_RECOVERY", run)
+        return await call(request.project_id, "OPTIMIZE_RECOVERY", run)
 
     @server.tool(annotations=READ)
-    def get_evidence(request: GetEvidenceRequest) -> EvidenceLookup | ErrorResponse:
+    async def get_evidence(request: GetEvidenceRequest) -> EvidenceLookup | ErrorResponse:
         """Retrieve an authorized source locator or dependency proof."""
         def run() -> EvidenceLookup:
             with workflow.project(request.project_id, principal()) as store:
                 return evidence_for(store, request.project_id, request.reference_id, request.kind)
-        return call(request.project_id, "GET_EVIDENCE", run)
+        return await call(request.project_id, "GET_EVIDENCE", run)
 
     @server.tool(annotations=READ)
-    def get_job_status(request: GetJobStatusRequest) -> JobStatus | ErrorResponse:
+    async def get_job_status(request: GetJobStatusRequest) -> JobStatus | ErrorResponse:
         """Retrieve a persisted job and its result reference."""
-        return call(request.project_id, "GET_JOB_STATUS", lambda: workflow.job(
+        return await call(request.project_id, "GET_JOB_STATUS", lambda: workflow.job(
             principal(), request.job_id, request.project_id,
         ))
