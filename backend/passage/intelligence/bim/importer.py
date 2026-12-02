@@ -1,15 +1,11 @@
 """Tessellate one IFC storey into SI meshes and conservative planar geometry."""
 
-import hashlib
-
-import ifcopenshell
 import ifcopenshell.geom
-import ifcopenshell.util.element as element_util
 import ifcopenshell.util.placement as placement_util
 import ifcopenshell.util.shape as shape_util
 import ifcopenshell.util.unit as unit_util
 import numpy as np
-from shapely import Polygon, union_all
+from shapely import Polygon, box, union_all
 from shapely.geometry.polygon import orient
 
 from passage.contracts.evidence import EntityLocator, EvidenceReference
@@ -22,35 +18,17 @@ from passage.contracts.geometry import (
 )
 
 from ..support import identity, scope
-
-ROLE_CLASSES = (
-    ("IfcSlab", "FLOOR"),
-    ("IfcOpeningElement", "OPENING"),
-    ("IfcSpace", "SPACE"),
-    ("IfcWall", "OBSTACLE"),
-    ("IfcColumn", "OBSTACLE"),
-    ("IfcFurniture", "OBSTACLE"),
-    ("IfcDistributionElement", "EQUIPMENT"),
-)
-MAX_BYTES = 32 * 1024 * 1024
+from .source import open_ifc, planning_role, storey_products
 
 
-def parse_ifc(input: IfcImportInput) -> GeometryImportResult:
+def parse_ifc(input: IfcImportInput, *, allow_partial: bool = False) -> GeometryImportResult:
     """Use IFC world coordinates in metres and preserve original product placement and GlobalId."""
     result = GeometryImportResult(**scope(input), status="INCONCLUSIVE")
     if input.source_path.suffix.lower() != ".ifc":
         result.limitations.append("Provide an uncompressed STEP IFC file.")
         return result
     try:
-        with input.source_path.open("rb") as stream:
-            raw = stream.read(MAX_BYTES + 1)
-        if (
-            len(raw) > MAX_BYTES
-            or len(raw) != input.artifact.size_bytes
-            or (hashlib.sha256(raw).hexdigest() != input.artifact.sha256)
-        ):
-            raise ValueError("IFC size or content digest differs from the registered artifact.")
-        model = ifcopenshell.file.from_string(raw.decode("utf-8-sig"))
+        model = open_ifc(input.source_path, input.artifact.sha256, input.artifact.size_bytes)
         storeys = [
             s
             for s in model.by_type("IfcBuildingStorey")
@@ -58,6 +36,7 @@ def parse_ifc(input: IfcImportInput) -> GeometryImportResult:
         ]
         if len(storeys) != 1:
             raise ValueError("Select exactly one building storey by its original GlobalId.")
+        products = storey_products(storeys[0])
         unit = unit_util.get_project_unit(model, "LENGTHUNIT")
         if unit is None:
             raise ValueError("The IFC has no declared length unit.")
@@ -73,23 +52,18 @@ def parse_ifc(input: IfcImportInput) -> GeometryImportResult:
         origin.tolist(),
         input.entity_bindings,
         input.declared_complete_storey,
+        allow_partial,
     )
     settings = ifcopenshell.geom.settings()
     settings.set("use-world-coords", True)
     elements = []
-    products = sorted(element_util.get_decomposition(storey), key=lambda p: p.id())
-    if len(products) > 2000:
-        result.limitations.append("Storey exceeds the 2,000-product import limit.")
-        return result
     total_triangles = 0
     for product in products:
-        if not product.is_a("IfcProduct"):
-            continue
         gid = product.GlobalId
         entity_id = input.entity_bindings.get(gid, identity(input.project_id, "ifc", gid))
         if gid not in input.entity_bindings:
             result.limitations.append(f"{gid} needs a canonical identity match.")
-        role = next((r for cls, r in ROLE_CLASSES if product.is_a(cls)), "UNCLASSIFIED")
+        role = planning_role(product, explicit_mapping=not allow_partial)
         if role == "UNCLASSIFIED":
             result.limitations.append(f"{gid} has unsupported classification {product.is_a()}.")
         try:
@@ -100,14 +74,30 @@ def parse_ifc(input: IfcImportInput) -> GeometryImportResult:
             if total_triangles > 250_000:
                 result.limitations.append("Storey exceeds the 250,000-triangle limit.")
                 return result
-            if len(faces) == 0 or not np.isfinite(verts).all():
+            if (
+                len(faces) == 0
+                or len(verts) < 3
+                or faces.min() < 0
+                or faces.max() >= len(verts)
+                or not np.isfinite(verts).all()
+                or np.max(np.abs(verts)) > np.finfo(np.float32).max
+            ):
                 raise ValueError("Invalid tessellation")
             triangles = verts[faces]
             projection = [Polygon(tri[:, :2]) for tri in triangles]
             footprint = union_all([p for p in projection if p.area > 1e-12])
             parts = list(footprint.geoms) if footprint.geom_type == "MultiPolygon" else [footprint]
             if any(p.geom_type != "Polygon" or p.is_empty or not p.is_valid for p in parts):
-                raise ValueError("Invalid projected footprint")
+                if not allow_partial:
+                    raise ValueError("Invalid projected footprint")
+                # A vertical surface can still be displayed. The tiny padded rectangle is a
+                # display envelope for selection only. It cannot enter a certified domain.
+                x0, y0 = verts[:, :2].min(axis=0)
+                x1, y1 = verts[:, :2].max(axis=0)
+                padding = max(1e-6, float(np.max(np.abs(verts[:, :2]))) * 1e-12)
+                parts = [box(x0 - padding, y0 - padding, x1 + padding, y1 + padding)]
+                result.limitations.append(f"{gid} has a display envelope only.")
+                role = "UNCLASSIFIED"
             z0, z1 = float(verts[:, 2].min()), float(verts[:, 2].max())
             if role in {"OBSTACLE", "FLOOR", "EQUIPMENT"}:
                 bottom = union_all(
@@ -139,10 +129,17 @@ def parse_ifc(input: IfcImportInput) -> GeometryImportResult:
                 input.project_id, input.artifact.artifact_id, input.artifact.revision, gid
             )
             node = f"ifc-{gid}"
-            placement = placement_util.get_local_placement(product.ObjectPlacement).tolist()
+            placement = None
+            if product.ObjectPlacement is None or product.ObjectPlacement.is_a("IfcLocalPlacement"):
+                placement = placement_util.get_local_placement(product.ObjectPlacement).tolist()
+            elif allow_partial:
+                result.limitations.append(f"{gid} has an unsupported placement type.")
+            else:
+                raise ValueError("Unsupported placement type")
+            product_elements = []
             for index, part in enumerate(parts):
                 part = orient(part, sign=1.0)
-                elements.append(
+                product_elements.append(
                     MeshElement(
                         entity_id=entity_id,
                         planning_role=role,
@@ -165,6 +162,7 @@ def parse_ifc(input: IfcImportInput) -> GeometryImportResult:
                     triangles=faces.tolist(),
                 )
             )
+            elements.extend(product_elements)
             result.evidence.append(
                 EvidenceReference(
                     **scope(input),
@@ -175,7 +173,7 @@ def parse_ifc(input: IfcImportInput) -> GeometryImportResult:
                     source_version=input.artifact.revision,
                 )
             )
-        except (RuntimeError, ValueError, TypeError, AttributeError):
+        except (RuntimeError, ValueError, TypeError, AttributeError, IndexError):
             result.limitations.append(f"Could not tessellate or validate {gid}.")
     if not input.declared_complete_storey or not any(e.planning_role == "FLOOR" for e in elements):
         result.limitations.append(

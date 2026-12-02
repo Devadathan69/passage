@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import json
 import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -15,6 +16,12 @@ from uuid import UUID, uuid4, uuid5
 from pydantic import Field
 
 from passage.application.errors import PassageError, unavailable
+from passage.application.ifc_bootstrap import (
+    IfcBindingReview,
+    inspect_registered_ifc,
+    prepare_ifc_bindings,
+    record_ifc_source,
+)
 from passage.contracts.common import Contract, NonEmpty, Point3, TimeInterval
 from passage.contracts.evidence import (
     Artifact,
@@ -26,7 +33,7 @@ from passage.contracts.evidence import (
 from passage.contracts.geometry import GeometryImportResult, IfcImportInput
 from passage.contracts.schedule import DeliveryEvent, PurchaseOrderLine
 from passage.contracts.snapshot import ProjectSnapshot
-from passage.contracts.world import EntityAlias, Project
+from passage.contracts.world import Project
 from passage.ingestion.documents import (
     DATE,
     MAX_TEXT_LENGTH,
@@ -39,6 +46,7 @@ from passage.ingestion.documents import (
     read_arrival,
 )
 from passage.ingestion.native import run_parser
+from passage.intelligence.support import identity
 from passage.providers import ProviderStatus, ProviderUsage, StructuredExtractionProvider
 from passage.storage.local import LocalArtifactStore
 from passage.storage.validation import MAX_UPLOAD_BYTES, validate_artifact
@@ -343,69 +351,74 @@ def _apply_ifc(
     options: IfcOptions,
     storage: LocalArtifactStore,
 ) -> Artifact:
-    active = {
-        entity.entity_id: entity
-        for entity in snapshot.entities
-        if entity.lifecycle_status == "ACTIVE"
-    }
-    bindings = {}
-    for entity in active.values():
-        for alias in entity.aliases:
-            if alias.external_system.casefold() == "ifc" and alias.resolution_status in RESOLVED:
-                assigned = bindings.setdefault(alias.external_id, entity.entity_id)
-                if assigned != entity.entity_id:
-                    raise ImportReviewRequired(
-                        snapshot.project_id,
-                        "An IFC GlobalId has multiple canonical bindings.",
-                        candidate_entity_ids=(assigned, entity.entity_id),
-                    )
-    for guid, entity_id in options.entity_bindings.items():
-        if entity_id not in active or bindings.get(guid, entity_id) != entity_id:
-            raise ImportReviewRequired(
-                snapshot.project_id,
-                "IFC bindings require a consistent canonical identity.",
-                candidate_entity_ids=tuple(
-                    item for item in [bindings.get(guid), entity_id] if item in active
-                ),
-            )
-        bindings[guid] = entity_id
-    if len(set(bindings.values())) != len(bindings):
-        raise ImportReviewRequired(
-            snapshot.project_id, "Multiple IFC products map to the same entity."
-        )
-
     with TemporaryDirectory() as directory:
         root = Path(directory)
         path = root / "source.ifc"
         path.write_bytes(content)
+        preflight = inspect_registered_ifc(
+            root, artifact.sha256, artifact.size_bytes, options.storey_global_id,
+        )
+        if preflight.review_reasons:
+            raise ImportReviewRequired(
+                snapshot.project_id, " ".join(preflight.review_reasons),
+                evidence=[_evidence(snapshot, artifact, "ifc_preflight", WholeArtifact())],
+            )
+        # Explicitly mapped baseline products can use the prior curated classification rules.
+        # Automatic bindings from earlier generic imports cannot opt into that legacy profile.
+        mapped_coverage = (
+            bool(options.entity_bindings and options.declared_complete_storey)
+            and not preflight.coverage_limitations
+            and all(
+                item.global_id in options.entity_bindings
+                and options.entity_bindings[item.global_id]
+                != identity(snapshot.project_id, "ifc", item.global_id)
+                for item in preflight.entities
+                if item.planning_role is not None
+            )
+        )
+        discovery_limits = [*preflight.coverage_limitations, *preflight.limitations]
+        try:
+            bindings = prepare_ifc_bindings(
+                snapshot, preflight, options.entity_bindings, mapped_coverage=mapped_coverage,
+            )
+        except IfcBindingReview as error:
+            raise ImportReviewRequired(
+                snapshot.project_id, str(error), candidate_entity_ids=error.entity_ids,
+                evidence=[_evidence(snapshot, artifact, "ifc_preflight", WholeArtifact())],
+            ) from error
         request = IfcImportInput(
             project_id=snapshot.project_id,
             world_version=snapshot.world_version,
             artifact=artifact,
             source_path=path,
-            storey_global_id=options.storey_global_id,
+            storey_global_id=preflight.selected_storey_global_id,
             local_origin=options.local_origin or snapshot.project.origin,
             entity_bindings=bindings,
-            declared_complete_storey=options.declared_complete_storey,
+            declared_complete_storey=options.declared_complete_storey and (
+                mapped_coverage or not discovery_limits
+            ),
         )
         (root / "request.json").write_text(request.model_dump_json(), encoding="utf-8")
+        (root / "conversion.json").write_text(
+            json.dumps({"allow_partial": not mapped_coverage}), encoding="utf-8",
+        )
         run_parser("ifc", root)
         result = GeometryImportResult.model_validate_json((root / "result.json").read_bytes())
         model_path = root / "model.glb"
-        if result.status != "COMPLETE" or result.manifest is None or not model_path.is_file():
+        if result.manifest is None or not model_path.is_file() or (
+            mapped_coverage and result.status != "COMPLETE"
+        ):
             raise ImportReviewRequired(
                 snapshot.project_id,
-                "IFC needs a supported floor, complete planning coverage and exact identity bindings.",
+                "IFC needs usable geometry for the selected storey and verified planning coverage "
+                "for a declared mapped import.",
                 evidence=result.evidence,
             )
         content = model_path.read_bytes()
-    imported_guids = {ref.locator.ifc_global_id for ref in result.evidence}
-    if options.entity_bindings.keys() - imported_guids:
-        raise ImportReviewRequired(
-            snapshot.project_id,
-            "An explicit IFC binding does not match an imported product.",
-            evidence=result.evidence,
-        )
+    limitations = list(dict.fromkeys([
+        *(discovery_limits if not mapped_coverage else []), *result.limitations,
+    ]))
+    record_ifc_source(snapshot, artifact, preflight, bindings, limitations)
     glb = register_bytes(
         storage,
         project_id=snapshot.project_id,
@@ -420,23 +433,6 @@ def _apply_ifc(
     _attach(snapshot, glb)
     snapshot.geometry = result.manifest.model_copy(update={"model_artifact_id": glb.artifact_id})
     for ref in result.evidence:
-        entity = active[ref.locator.entity_id]
-        guid = ref.locator.ifc_global_id
-        if not any(
-            alias.external_system.casefold() == "ifc"
-            and alias.external_id == guid
-            and alias.resolution_status in RESOLVED
-            for alias in entity.aliases
-        ):
-            entity.world_version = snapshot.world_version
-            entity.aliases.append(
-                EntityAlias(
-                    external_system="IFC",
-                    external_id=guid,
-                    evidence_id=ref.evidence_id,
-                    resolution_status="EXACT_MATCH",
-                )
-            )
         _attach_evidence(snapshot, ref)
     return glb
 
