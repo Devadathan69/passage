@@ -1,6 +1,7 @@
 """Transport for uploaded inputs, durable jobs and recorded reasoning results."""
 
 from collections.abc import AsyncIterator
+from threading import BoundedSemaphore
 from typing import Annotated, Literal
 from urllib.parse import quote
 from uuid import UUID
@@ -21,6 +22,7 @@ from passage.application.commands import (
     UpdateEventCommand,
 )
 from passage.application.errors import PassageError
+from passage.application.ifc_bootstrap import IfcPreflight, discover_ifc
 from passage.application.queries import (
     evidence_for,
     missing,
@@ -58,6 +60,7 @@ router = APIRouter(prefix="/api/v1", responses={
     422: {"model": ErrorResponse}, 503: {"model": ErrorResponse},
 })
 MAX_UPLOAD = 24 * 1024 * 1024
+IFC_PREFLIGHT_SLOT = BoundedSemaphore(1)
 ArtifactKind = Literal["IFC", "DOCUMENT", "SCHEDULE", "EMAIL", "PHOTO"]
 IdempotencyKey = Annotated[str | None, Header(max_length=128)]
 Version = Annotated[WorldVersion | None, Query()]
@@ -133,6 +136,50 @@ async def upload(
     artifact = await run_in_threadpool(live.upload, project_id, principal, kind, filename, content)
     response.headers["Location"] = f"/api/v1/projects/{project_id}/artifacts/{artifact.artifact_id}"
     return artifact
+
+
+@router.get("/projects/{project_id}/artifacts", tags=["artifacts"])
+def list_artifacts(
+    project_id: UUID, live: Live, principal: Principal,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[Artifact]:
+    with live.project(project_id, principal) as store:
+        return store.list_artifacts(project_id, limit=limit, offset=offset)
+
+
+@router.get("/projects/{project_id}/artifacts/{artifact_id}/ifc-preflight", tags=["artifacts"])
+def ifc_preflight(
+    project_id: UUID, artifact_id: UUID, live: Live, principal: Principal,
+    storey_global_id: Annotated[str | None, Query(min_length=1, max_length=100)] = None,
+) -> IfcPreflight:
+    with live.project(project_id, principal) as store:
+        artifact = store.artifact(project_id, artifact_id)
+    if artifact.kind != "IFC":
+        raise invalid("Select a registered IFC artifact.", project_id)
+    if not IFC_PREFLIGHT_SLOT.acquire(blocking=False):
+        raise PassageError(
+            503, "UNAVAILABLE", "Another IFC inspection is running. Try again shortly.",
+            project_id=project_id,
+        )
+    try:
+        from passage.application.inputs import read_artifact
+
+        return discover_ifc(read_artifact(live.storage, artifact), storey_global_id=storey_global_id)
+    except ValueError:
+        raise invalid("The model could not be inspected within the supported IFC limits.", project_id) from None
+    finally:
+        IFC_PREFLIGHT_SLOT.release()
+
+
+@router.get("/projects/{project_id}/jobs", tags=["jobs"])
+def list_project_jobs(
+    project_id: UUID, live: Live, principal: Principal,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[JobStatus]:
+    with live.project(project_id, principal) as store:
+        return store.list_jobs(project_id, limit=limit, offset=offset)
 
 
 @router.get("/projects/{project_id}/artifacts/{artifact_id}", tags=["artifacts"], response_class=Response)

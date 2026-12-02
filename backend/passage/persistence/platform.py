@@ -405,6 +405,19 @@ class PlatformStore:
             raise _not_found(project_id, "Artifact was not found.")
         return Artifact.model_validate(row.payload)
 
+    def list_artifacts(self, project_id: UUID, *, limit: int, offset: int) -> list[Artifact]:
+        rows = self.session.scalars(select(ArtifactRow).where(
+            ArtifactRow.project_id == project_id,
+        ).order_by(ArtifactRow.payload["uploaded_at"].as_string().desc(), ArtifactRow.artifact_id)
+            .limit(limit).offset(offset))
+        return [Artifact.model_validate(row.payload) for row in rows]
+
+    def list_jobs(self, project_id: UUID, *, limit: int, offset: int) -> list[JobStatus]:
+        rows = self.session.scalars(select(JobRow).where(
+            JobRow.project_id == project_id,
+        ).order_by(JobRow.created_at.desc(), JobRow.id).limit(limit).offset(offset))
+        return [_job(row) for row in rows]
+
     def enqueue(
         self, project_id: UUID, world_version: int, operation: str, payload: Payload, key: str
     ) -> JobStatus:

@@ -16,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from passage.application.commands import (
     AnalysisCommand,
     CaptureCommand,
+    DocumentRole,
     ImportCommand,
     ScenarioRunCommand,
 )
@@ -124,6 +125,7 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
     async def build_twin(
         request: BuildTwinRequest, options: dict[str, JsonValue] | None = None,
         idempotency_key: str | None = None, expected_world_version: WorldVersion | None = None,
+        document_roles: dict[UUID, DocumentRole] | None = None,
     ) -> JobStatus | ErrorResponse:
         """Queue an import of registered evidence and poll the returned job."""
         def run() -> JobStatus:
@@ -139,6 +141,7 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
             return workflow.queue(request.project_id, principal(), "IMPORT", ImportCommand(
                 expected_world_version=version, artifact_ids=request.artifact_ids,
                 options=import_options, idempotency_key=idempotency_key,
+                document_roles=document_roles or {},
             ))
         return await call(request.project_id, "BUILD_TWIN", run)
 

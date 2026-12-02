@@ -204,6 +204,13 @@ def prepare_import(workflow: Workflow, claim: JobClaim, command: ImportCommand) 
     unknown_options = set(options) - {"storey_global_id", "entity_bindings", "declared_complete_storey", "local_origin", "sheet"}
     if unknown_options:
         raise invalid("The import contains unsupported options.", snapshot.project_id)
+    if command.document_roles:
+        # Keep legacy imports in caller order. Typed batches resolve upstream
+        # identities before documents that refer to those identities.
+        priority = {"PROCUREMENT": 1, "DATASHEET": 2, "SCHEDULE": 3, "CONNECTIVITY": 4, "ETA_UPDATE": 5}
+        artifacts.sort(key=lambda item: 0 if item.kind == "IFC" else priority.get(
+            command.document_roles.get(item.artifact_id), 6,
+        ))
     for artifact in artifacts:
         if artifact.kind == "IFC":
             file_options = {name: value for name, value in options.items() if name != "sheet"}
@@ -214,6 +221,7 @@ def prepare_import(workflow: Workflow, claim: JobClaim, command: ImportCommand) 
         try:
             result = apply_import(
                 snapshot, artifact, read_artifact(workflow.storage, artifact), file_options,
+                role=command.document_roles.get(artifact.artifact_id),
                 storage=workflow.storage, provider=configured_provider(workflow.settings),
             )
         except ImportReviewRequired as error:
@@ -224,6 +232,8 @@ def prepare_import(workflow: Workflow, claim: JobClaim, command: ImportCommand) 
     deliveries = [item for item in snapshot.deliveries if item.event_id not in initial_arrivals]
     payload = {"artifact_ids": [str(item.artifact_id) for item in artifacts],
                "delivery_ids": [str(item.event_id) for item in deliveries]}
+    if command.document_roles:
+        payload["document_roles"] = {str(key): value for key, value in command.document_roles.items()}
     if correction:
         artifact = next(item for item in artifacts if item.artifact_id == correction[1])
         if artifact.artifact_id not in {item.artifact_id for item in snapshot.artifacts}:
