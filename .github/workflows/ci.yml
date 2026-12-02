@@ -96,7 +96,7 @@ jobs:
           project_id=$(python scripts/atlas_smoke.py seed)
           python scripts/smoke.py --project "$project_id" --web http://127.0.0.1:3000
           docker compose stop worker
-          job_id=$(python scripts/atlas_smoke.py submit "$project_id" --expect-queued)
+          job_id=$(python scripts/atlas_smoke.py submit "$project_id" --expect-queued --mcp http://127.0.0.1:8001/mcp)
           docker compose start worker
           python scripts/atlas_smoke.py verify "$project_id" "$job_id"
           docker compose restart api worker mcp

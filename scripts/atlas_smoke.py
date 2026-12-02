@@ -1,6 +1,7 @@
 """Exercise the live Atlas import and persisted results through REST."""
 
 import argparse
+import asyncio
 import hashlib
 import json
 import sys
@@ -200,7 +201,25 @@ def seed(api: ApiClient) -> str:
     return project_id
 
 
-def submit(api: ApiClient, project_id: UUID, email: Path, *, expect_queued: bool) -> str:
+async def enqueue_via_mcp(url: str, project_id: UUID, artifact_id: str, request: dict) -> dict:
+    from mcp_smoke import connect, tool_payload
+
+    async with connect(url) as session:
+        await session.initialize()
+        response = await session.call_tool("build_twin", {
+            "request": {"project_id": str(project_id), "artifact_ids": [artifact_id]},
+            "expected_world_version": request["expected_world_version"],
+            "idempotency_key": request["idempotency_key"],
+        })
+        require(not response.isError, "MCP could not queue the Atlas import.")
+        job = tool_payload(response)
+        require(job["project_id"] == str(project_id), "MCP job belongs to another project.")
+        return job
+
+
+def submit(
+    api: ApiClient, project_id: UUID, email: Path, *, expect_queued: bool, mcp: str | None = None,
+) -> str:
     prefix = f"/api/v1/projects/{project_id}"
     project = api.json(prefix)
     artifact = upload(api, prefix, "EMAIL", email.name, "message/rfc822", email.read_bytes())
@@ -211,7 +230,10 @@ def submit(api: ApiClient, project_id: UUID, email: Path, *, expect_queued: bool
         "options": {},
     }
     endpoint = f"{prefix}/imports"
-    job = api.json(endpoint, request, expected=202)
+    job = (
+        asyncio.run(asyncio.wait_for(enqueue_via_mcp(mcp, project_id, artifact["artifact_id"], request), 45))
+        if mcp else api.json(endpoint, request, expected=202)
+    )
     duplicate = api.json(endpoint, request, expected=202)
     require(job["job_id"] == duplicate["job_id"], "Duplicate submission enqueued a second job.")
     if expect_queued:
@@ -299,6 +321,7 @@ def main() -> None:
     amend.add_argument("project_id", type=UUID)
     amend.add_argument("--email", type=Path, default=REVISED_EMAIL)
     amend.add_argument("--expect-queued", action="store_true")
+    amend.add_argument("--mcp", help="Queue through the independent MCP client.")
     check = commands.add_parser(
         "verify", help="Check persisted job, input, prior version and proof."
     )
@@ -312,7 +335,7 @@ def main() -> None:
     if args.command == "seed":
         print(seed(api))
     elif args.command == "submit":
-        print(submit(api, args.project_id, args.email, expect_queued=args.expect_queued))
+        print(submit(api, args.project_id, args.email, expect_queued=args.expect_queued, mcp=args.mcp))
     else:
         web = args.web or (args.api if args.api.startswith("https://") else "http://127.0.0.1:3000")
         verify(api, args.project_id, args.job_id, args.email, args.expected_impact, web)
