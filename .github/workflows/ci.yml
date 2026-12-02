@@ -1,4 +1,4 @@
-name: Phase 0 checks
+name: PASSAGE checks
 
 on:
   push:
@@ -33,7 +33,7 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements/*.lock
       - run: python -m pip install --no-deps -r backend/requirements/dev.lock && python -m pip check
-      - run: python -m ruff check --config backend/pyproject.toml backend scripts benchmarks
+      - run: python -m ruff check --config backend/pyproject.toml backend scripts benchmarks infra
       - run: python scripts/export_contracts.py --check
       - run: python -m pytest backend/tests
 
@@ -60,25 +60,77 @@ jobs:
   compose-smoke:
     runs-on: ubuntu-latest
     needs: [backend, frontend]
-    timeout-minutes: 20
+    timeout-minutes: 25
+    env:
+      PASSAGE_ALLOW_LOCAL_PROJECT_ACCESS: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version-file: .python-version
-      - run: docker compose config --quiet
-      - run: docker compose --env-file .env.example config --quiet
-      - run: docker compose up --build -d --wait --wait-timeout 150
-      - name: Check REST, web, MCP and persistence after API restart
+      - name: Create isolated smoke credentials
+        run: |
+          owner=$(openssl rand -hex 32)
+          stranger=$(openssl rand -hex 32)
+          printf '::add-mask::%s\n' "$owner" "$stranger"
+          {
+            printf 'PASSAGE_PRINCIPAL_TOKENS={"ci-owner":"%s","ci-stranger":"%s"}\n' "$owner" "$stranger"
+            printf 'PASSAGE_ACCESS_TOKEN=%s\n' "$owner"
+            printf 'PASSAGE_STRANGER_TOKEN=%s\n' "$stranger"
+          } >> "$GITHUB_ENV"
+      - name: Validate Compose and Caddy configuration
+        env:
+          PASSAGE_HOST: passage.example.org
+          PASSAGE_RELEASE: ci-config
+          PASSAGE_DB_PASSWORD: ci-config-only
+        run: |
+          docker compose --env-file .env.example config --quiet
+          docker compose --env-file .env.example -f compose.yaml -f compose.prod.yaml config --quiet
+          docker compose --env-file .env.example -f compose.yaml -f compose.prod.yaml \
+            run --rm --no-deps proxy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - run: docker compose --env-file .env.example up --build -d --wait --wait-timeout 180
+      - name: Import Atlas and verify the queued job survives worker restart
         run: |
           python -m pip install --no-deps -r backend/requirements/base.lock
           python -m pip check
-          project_id="$(python scripts/smoke.py --web http://127.0.0.1:3000)"
-          python scripts/mcp_smoke.py "$project_id" --url http://127.0.0.1:8001/mcp
-          docker compose restart api
+          project_id=$(python scripts/atlas_smoke.py seed)
+          python scripts/smoke.py --project "$project_id" --web http://127.0.0.1:3000
+          docker compose stop worker
+          job_id=$(python scripts/atlas_smoke.py submit "$project_id" --expect-queued)
+          docker compose start worker
+          python scripts/atlas_smoke.py verify "$project_id" "$job_id"
+          docker compose restart api worker mcp
           curl --fail --retry 25 --retry-all-errors --retry-delay 1 http://127.0.0.1:8000/readyz
-          curl --fail "http://127.0.0.1:8000/api/v1/projects/$project_id"
+          curl --silent --retry 25 --retry-connrefused --retry-delay 1 http://127.0.0.1:8001/mcp --output /dev/null
+          python scripts/atlas_smoke.py verify "$project_id" "$job_id"
+          python scripts/mcp_smoke.py "$project_id" --job-id "$job_id" --url http://127.0.0.1:8001/mcp
+          PASSAGE_ACCESS_TOKEN="$PASSAGE_STRANGER_TOKEN" python scripts/smoke.py --project "$project_id" --denied
+          PASSAGE_ACCESS_TOKEN="$PASSAGE_STRANGER_TOKEN" python scripts/mcp_smoke.py "$project_id" --denied --url http://127.0.0.1:8001/mcp
+          {
+            printf 'SMOKE_PROJECT_ID=%s\n' "$project_id"
+            printf 'SMOKE_JOB_ID=%s\n' "$job_id"
+          } >> "$GITHUB_ENV"
+      - name: Restore encrypted state into isolated volumes
+        env:
+          PASSAGE_STACK_MODE: local
+        run: |
+          if ! command -v age >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq age
+          fi
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          age-keygen -o "$scratch/restore.key" 2>/dev/null
+          export PASSAGE_BACKUP_RECIPIENT=$(age-keygen -y "$scratch/restore.key")
+          export PASSAGE_BACKUP_IDENTITY="$scratch/restore.key"
+          infra/state.sh backup "$scratch/atlas.age"
+          infra/state.sh restore passage-restore-ci "$scratch/atlas.age"
+          PASSAGE_API_PORT=18000 PASSAGE_MCP_PORT=18001 docker compose --project-name passage-restore-ci \
+            --env-file .env.example up -d --wait --wait-timeout 90 api worker mcp
+          python scripts/atlas_smoke.py --api http://127.0.0.1:18000 verify "$SMOKE_PROJECT_ID" "$SMOKE_JOB_ID"
       - if: failure()
         run: docker compose logs --no-color
       - if: always()
-        run: docker compose down -v
+        run: |
+          docker compose --project-name passage-restore-ci down -v
+          docker compose down -v

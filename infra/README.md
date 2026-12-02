@@ -1,5 +1,5 @@
 # Deployment infrastructure
 
-Mathew owns this area. Phase 0 uses root [Compose](../compose.yaml) with separate API, migration, PostgreSQL, worker, MCP and web processes. Keep host and proxy setup, backup scripts and operating documentation here as the hosted environment is selected.
+The root Compose file defines the local application. The production overlay supplies a private database network, Caddy HTTPS, same-origin web/API access and the authenticated MCP route. The backup helper captures PostgreSQL and the artifact volume, encrypts the bundle and restores into fresh Compose volumes.
 
-The deployment checklist and health verification are in [Deployment](../docs/deployment.md).
+See the [deployment runbook](../docs/deployment.md) for host configuration, smoke checks, encrypted backups and rollback.

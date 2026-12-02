@@ -20,13 +20,13 @@ The Pydantic models under `backend/passage/contracts/` are the source. [JSON Sch
 - `layer` represents baseline, planned, observed, inferred or hypothetical state. Fact status distinguishes recorded inputs, observations, extracted candidates, inferred relationships and approved human-reviewed facts. Actionable outputs carry evidence, confidence, limits and review information.
 - Confidence is heuristic evidence quality, with `calibrated_probability: false`. Components and basis support the later rubric. Verified modeled motion requires evidence and a trajectory or blocker coverage. `NO_PATH_FOUND` is the bounded search outcome and keeps its own status. A verified spatial proof requires before/after modeled checks, a trace, blockers and alternative coverage. Non-spatial verified proofs require a computation trace.
 - `PRECEDES` points from predecessor to successor. `REQUIRES` points from consumer to prerequisite. Normalize relevant edges for impact traversal. A hypothesis remains separate from authoritative state and returns human approval requirements.
-- The API and MCP return the v1.0 error envelope. REST supplies status codes and request identifiers. Validation details include field paths and codes. Reserved REST operations return 501, and reserved MCP tools return `NOT_IMPLEMENTED`. The ten Python intelligence interfaces run directly on their typed inputs.
+- The API and MCP return the v1.0 error envelope. REST supplies status codes and request identifiers. Validation details include field paths and codes. REST job operations return typed `JobStatus` records, and MCP tools return the documented result or an `ErrorResponse`. The Python intelligence interfaces run directly on their typed inputs.
 
-## Phase 0 decisions for joint review
+## Platform persistence and live API
 
 - Project metadata uses `project_id` on the wire and `id` in PostgreSQL. `GET /api/v1/projects` adds bounded offset pagination for the shell.
 - Geometry carries an explicit `geometry_version_id` alongside `model_id`. Normalized metre fields and original transforms have named fields instead of an implicit unit context. File paths in internal IFC and capture inputs are assembled by the application, with public MCP requests using artifact IDs.
-- The initial Alembic revision covers project metadata. Other persistent records are represented by contracts awaiting their platform migrations. Atlas amendment sources remain incoming inputs until ingestion writes a new world version.
+- Alembic preserves the initial project table and adds snapshots, events, artifact metadata, memberships, jobs, and indexed result and evidence records. Atlas amendment sources become a new version through the import job.
 - The starter fixture expresses the revised date as a full local-day interval because the synthetic source supplies no arrival hour. The Atlas move-in and closure have independent activity records.
 - Confirm schema changes together, keep fixtures in the same PR, rerun exports and test both consumers before merging.
 
@@ -39,19 +39,19 @@ All additions retain schema version 1.0. Legacy inputs still validate. Missing p
 - A complete model declaration asserts coverage for the selected floor in this project. It requires an affirmative provider declaration and a successful supported import. The planner uses full-floor cut certificates or an explicit violated endpoint or height constraint for modeled blocking. A timeout returns `INCONCLUSIVE`. Exhausting the finite lattice returns `NO_PATH_FOUND`.
 - The capture contract accepts a known, centred obstacle tag and 4+ reference markers. The returned proposal includes its original photo digest, maximum held-out residual and overlay pixel coordinates. A whole-artifact locator supports a recapture request when an image has no reliable region. Approval belongs to the application.
 - `AnalysisBundle` can contain finding records, proposed relationships, proofs and complete impact output alongside their IDs. Schedule results return explicit start/finish instants for zero-duration milestones. Functional reachability and scheduled delay have separate fields. Recovery accepts source-backed permitted action windows. Supported changes use `UPDATE_ETA {expected_at}` and `RESCHEDULE_ACTIVITY {start}` with aware ISO dates. The current ranked objective is `["project_finish","schedule_disruption"]`.
-- The live UI requests the published snapshot for a pinned version. It reads the GLB named in that version and verifies its original artifact digest. Live PNG/JPEG observation submissions and hypothetical scenario creation/evaluation await Mathew's application handlers. The synthetic replay is selected explicitly and never replaces a failed live response.
+- The live UI requests the published snapshot for a pinned version. It reads the GLB named in that version and verifies its original artifact digest. Live PNG/JPEG observation submissions produce reviewable proposals. Hypothetical scenario evaluation returns a durable job. The synthetic replay is selected explicitly and never replaces a failed live response.
 
-The proposed live review contract uses `ReviewDecisionRequest` with a target ID, type, decision, reason and expected world version. After writing the event, Mathew's service returns `ReviewDecisionResult` with the confirmed decision, new version and event ID. Local replay inspection does not publish a review.
+The live review endpoint accepts `ReviewDecisionRequest` with a target ID, type, decision, reason and expected world version. After writing the event, the service returns `ReviewDecisionResult` with the confirmed decision, new version and event ID. Local replay inspection does not publish a review.
 
-## MCP results for planned tools
+## MCP tool results
 
-The live Phase 0 output schema for each planned tool is `ErrorResponse`. Mathew will connect these result types through the application services.
+Each tool returns a typed result or an `ErrorResponse`. The SDK may put a union result under `structuredContent.result`. The `scripts/mcp_smoke.py` client handles both forms.
 
-| Tool | Planned result |
+| Tool | Result |
 | --- | --- |
 | `build_twin`, `get_job_status` | `JobStatus` with an operation and persisted result reference |
 | `query_twin_at_time` | `ProjectSnapshot` |
-| `update_observation` | `JobStatus`, with an `ObservationProposal` available when ready |
+| `update_observation` | `ObservationProposal` |
 | `assess_move_in` | `MotionPlanningResult` |
 | `find_access_windows` | `AccessWindowResult` |
 | `discover_dependencies` | `DependencyDiscoveryResult` |
