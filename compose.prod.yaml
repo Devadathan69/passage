@@ -1,0 +1,72 @@
+name: passage-production
+
+x-host-settings: &host-settings
+  PASSAGE_DATABASE_URL: postgresql+psycopg://${PASSAGE_DB_USER:-passage}:${PASSAGE_DB_PASSWORD:?set PASSAGE_DB_PASSWORD}@db:5432/${PASSAGE_DB_NAME:-passage}
+  PASSAGE_ALLOW_LOCAL_PROJECT_ACCESS: "false"
+  PASSAGE_APP_SECRET: ""
+  PASSAGE_REQUESTS_PER_MINUTE: "${PASSAGE_REQUESTS_PER_MINUTE:-120}"
+  PASSAGE_PRINCIPAL_TOKENS: "{}"
+  PASSAGE_PUBLIC_APP_URL: https://${PASSAGE_HOST:?set PASSAGE_HOST}
+  PASSAGE_ALLOWED_ORIGINS: '["https://${PASSAGE_HOST:?set PASSAGE_HOST}"]'
+  PASSAGE_MCP_ALLOWED_HOSTS: '["${PASSAGE_HOST:?set PASSAGE_HOST}","${PASSAGE_HOST:?set PASSAGE_HOST}:*"]'
+
+services:
+  db:
+    restart: unless-stopped
+    networks: [database]
+  migrate:
+    environment: *host-settings
+    networks: [database]
+  api:
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      <<: *host-settings
+      PASSAGE_PRINCIPAL_TOKENS: ${PASSAGE_PRINCIPAL_TOKENS:?set PASSAGE_PRINCIPAL_TOKENS}
+    networks: [default, database]
+  worker:
+    restart: unless-stopped
+    environment: *host-settings
+    networks: [default, database]
+  mcp:
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      <<: *host-settings
+      PASSAGE_PRINCIPAL_TOKENS: ${PASSAGE_PRINCIPAL_TOKENS:?set PASSAGE_PRINCIPAL_TOKENS}
+    networks: [default, database]
+  frontend:
+    ports: !reset []
+    image: passage-frontend:${PASSAGE_RELEASE:?set PASSAGE_RELEASE}
+    restart: unless-stopped
+    build:
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ""
+  proxy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    environment:
+      PASSAGE_HOST: ${PASSAGE_HOST:?set PASSAGE_HOST}
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls_data:/data
+      - tls_config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    depends_on:
+      api:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+      mcp:
+        condition: service_started
+
+networks:
+  database:
+    internal: true
+
+volumes:
+  tls_data:
+  tls_config:

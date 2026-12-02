@@ -1,0 +1,39 @@
+{
+	admin off
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 60s
+			write 90s
+			idle 2m
+		}
+	}
+}
+
+{$PASSAGE_HOST} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Permissions-Policy "camera=(self), microphone=()"
+	}
+
+	@api path /api/v1 /api/v1/* /healthz /readyz /openapi.json /docs /redoc
+	handle @api {
+		request_body {
+			max_size 33554432
+		}
+		reverse_proxy api:8000
+	}
+
+	@tools path /mcp /mcp/*
+	handle @tools {
+		request_body {
+			max_size 1048576
+		}
+		reverse_proxy mcp:8001
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

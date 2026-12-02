@@ -1,7 +1,7 @@
 name: passage
 
 x-backend: &backend
-  image: passage-backend:local
+  image: passage-backend:${PASSAGE_RELEASE:-local}
   build:
     context: ./backend
     args:

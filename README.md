@@ -2,7 +2,7 @@
 
 PASSAGE joins site geometry, procurement, construction schedules, functional relationships and observations in one versioned world model. Its first case is finding hidden equipment move-in dependencies in Project Atlas. See [idea.md](idea.md) for the complete product specification and [TASKS.md](TASKS.md) for the developer plan.
 
-The workspace includes PostgreSQL-backed project metadata, a read-only MCP project lookup and an authored Atlas IFC. Open **Project overview → Open Atlas twin** to inspect the computed synthetic replay, route states, proposed dependency, supplier evidence and recovery comparisons. Devadathan's [setup and task status](docs/devadathan.md) describes how to rerun the engines with changed inputs. Durable analysis publishing and hosted integration belong to Mathew.
+PASSAGE imports the authored Atlas IFC, persists source files and project versions, and serves the worker’s analysis over REST and MCP. Open **Project overview → Open Atlas twin** for the bundled synthetic replay and recovery comparisons. Use the live Atlas commands below to submit the revised supplier email and retrieve its recorded dependency proof. [Reasoning setup](docs/devadathan.md)
 
 ## Start locally
 
@@ -33,7 +33,27 @@ Open [the workspace](http://localhost:3000) and select the created project. Each
 | Liveness and readiness | [Liveness](http://127.0.0.1:8000/healthz), [readiness](http://127.0.0.1:8000/readyz) |
 | MCP (Streamable HTTP) | `http://127.0.0.1:8001/mcp` |
 
-The working REST operations are `POST /api/v1/projects`, `GET /api/v1/projects` and `GET /api/v1/projects/{project_id}`. The reserved operations advertise their typed error in OpenAPI and return HTTP 501. The worker starts and waits for the durable queue implementation.
+## Run the live Atlas workflow
+
+Run these commands from the root with the API and worker up. Seeding creates a fresh synthetic project, registers the original sources and runs the real IFC importer. Submitting the revised email creates a new project version and an analysis job.
+
+**Linux or macOS**
+
+```bash
+project_id=$(python3 scripts/atlas_smoke.py seed)
+job_id=$(python3 scripts/atlas_smoke.py submit "$project_id")
+python3 scripts/atlas_smoke.py verify "$project_id" "$job_id"
+```
+
+**Windows PowerShell**
+
+```powershell
+$projectId = python scripts/atlas_smoke.py seed
+$jobId = python scripts/atlas_smoke.py submit $projectId
+python scripts/atlas_smoke.py verify $projectId $jobId
+```
+
+Select the seeded **Project Atlas** in the live workspace. The command output identifies the stored world version and proof. To check from a remote client, use `--api https://YOUR_HOST` before each subcommand and provide the principal's bearer token through `PASSAGE_ACCESS_TOKEN`.
 
 ## Develop without containers
 
@@ -80,23 +100,21 @@ npm ci
 npm run dev
 ```
 
-Run `python -m passage.worker` from `backend/` in the same virtual environment to start the idle worker.
+Run `python -m passage.worker` from `backend/` in the same virtual environment to process pending jobs.
 
 ## Check MCP with an independent client
 
 Use a project UUID created by the API. The committed client uses the official MCP Python SDK. Run it with the virtual environment Python from the repository root after installing the backend lock.
 
 ```text
-python scripts/mcp_smoke.py PROJECT_UUID --url http://127.0.0.1:8001/mcp
+python scripts/mcp_smoke.py PROJECT_UUID --job-id JOB_UUID --url http://127.0.0.1:8001/mcp
 python scripts/mcp_smoke.py PROJECT_UUID
 ```
 
-The first form connects to the running HTTP process. The second launches the module over stdio using the same local database configuration. For an MCP host, set its command to the absolute Python virtual environment executable, args to `["-m", "passage.mcp"]` and working directory to the absolute `backend/` path. A Streamable HTTP client can connect to the local MCP URL above. When testing token access, export `PASSAGE_APP_SECRET` to the smoke client or set its bearer header.
-
-`get_project` reads the same stored metadata as REST. All other MCP tools return a structured `NOT_IMPLEMENTED` error for their typed input until their application services are connected.
+The first form connects to the running HTTP process. The second launches the module over stdio using the same local database configuration. For an MCP host, set its command to the absolute Python virtual environment executable, args to `["-m", "passage.mcp"]` and working directory to the absolute `backend/` path. A Streamable HTTP client can connect to the local MCP URL above. Set `PASSAGE_ACCESS_TOKEN` to the client principal’s token for authenticated HTTP calls. The `--job-id` check compares the durable job and stored proof from REST and MCP. For a hosted target, set `--url https://YOUR_HOST/mcp --api https://YOUR_HOST`.
 
 ## Team and checks
 
 Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR. Mathew owns platform, persistence, MCP and hosting. Devadathan owns frontend, IFC, capture and computational reasoning. Both review [the v1.0 contracts](docs/contracts.md) and integration changes.
 
-The [architecture](docs/architecture.md), [deployment](docs/deployment.md), [evaluation](docs/evaluation.md) and [data provenance](docs/data-provenance.md) docs describe the development boundary. There are no model calls or associated usage charges in Phase 0.
+The [architecture](docs/architecture.md), [deployment](docs/deployment.md), [evaluation](docs/evaluation.md) and [data provenance](docs/data-provenance.md) docs describe the development boundary. The Atlas smoke workflow defaults to the disabled model provider and reports the recorded model ID when present.

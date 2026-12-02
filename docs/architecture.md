@@ -1,31 +1,25 @@
 # PASSAGE architecture
 
-The system is a modular monorepo. Three independently started Python processes share one application and contract package. PostgreSQL stores project metadata and the current version. The local artifact store writes bytes to SHA-256 keys on a persistent filesystem volume. The Next.js application reads the REST API with TanStack Query and validates consumed payloads in Zod.
+Three Python processes share one application and contract package. FastAPI and MCP resolve the caller's project role before reading data or requesting work. The worker claims durable jobs from PostgreSQL and calls the same typed Python reasoning engines used by the Atlas replay. The Next.js workspace reads REST and validates its responses with Zod.
 
 ```mermaid
 flowchart TD
     Web["Next.js workspace"] --> API["FastAPI"]
     Client["MCP client"] --> MCP["MCP server"]
-    API --> Service["Application services"]
+    API --> Service["Project application services"]
     MCP --> Service
     Service --> DB["PostgreSQL"]
-    Service -.-> Artifacts["Artifact volume"]
-    Worker["Worker process"] -.-> Service
-    Service -.-> Engines["Reasoning modules"]
+    Service --> Artifacts["Artifact volume"]
+    Worker["Job worker"] --> DB
+    Worker --> Artifacts
+    Worker --> Engines["Reasoning modules"]
+    Service --> Engines
 ```
 
-Solid paths serve Phase 0 project metadata. Dashed paths indicate integration work. The artifact store and worker can run independently. The worker remains idle until persisted jobs exist, and artifact HTTP access is reserved.
+- **PostgreSQL** stores project membership, immutable snapshots and events, artifact metadata, jobs, and derived records. Canonical aliases and evidence are checked at publication. The predicted and approved states are separate records.
+- **Files** are stored atomically under SHA-256 keys and retrieved through project-scoped artifact IDs. Uploads are checked against supported kinds and formats. IFC import writes a GLB and binds it to the same versioned geometry the planner uses.
+- **Worker** claims each job with an expiring lease. Results are prepared outside write transactions. Lease validation, snapshot publication, and output recording share a transaction. A newer version keeps prior runs available as historical.
+- **Ingestion and review** retain the source and locator for extracted evidence. An unresolved identity pauses the job for review. Field calibration produces a proposal, and an accepted photo review publishes an observation. Hypothetical recovery reads a parent version and stores its result without advancing that version.
+- **REST and MCP** use the same application services. The official SDK client smoke compares the saved job, proof and discovery across transports.
 
-| Boundary | Phase 0 implementation | Planned integration |
-| --- | --- | --- |
-| REST | Health and readiness, OpenAPI, scoped local project access, create, list, retrieve, structured errors | Membership, uploads, reviews, imports, events and run polling |
-| PostgreSQL | SQLAlchemy metadata and one Alembic revision; project creation starts at world version 0 | Facts, aliases, relationships, event/snapshot transactions, jobs and immutable proofs |
-| Artifact storage | Local content-addressed, atomic file publication | Artifact rows, access control, size/type checks and authorized retrieval |
-| Worker | Independent, signal-aware idle process | Transactional claiming, leases, idempotency, retries and durable results |
-| MCP | SDK stdio and Streamable HTTP, real `get_project` | Analysis tools, job polling and evidence retrieval |
-| Intelligence | Pure IFC and calibrated capture import, NetworkX projection, swept motion and temporal windows, conditional proofs, CPM and bounded recovery | Application assembles snapshots, stores results and dispatches versioned runs |
-| Frontend | Project browsing, selectable plan and 3D, time states, proof and source inspection, capture review and scenario comparison | Connected artifact, review, time-projection and job services |
-
-Physical, procurement, temporal, functional and observed views use a shared project identity and world version. Observations retain effective and recorded times. Inference and hypothetical evaluation return proposals, and the application layer controls review and persistence.
-
-The separately selected synthetic Atlas workspace reads an export of these same computational modules. Its timed geometry frames contain the active footprints used by the planner. The live workspace reads a versioned REST snapshot and requests the effective time from the application service. See [Devadathan's workspace](devadathan.md).
+The explicitly selected synthetic Atlas replay still reads its checked-in export. The live workspace reads a stored snapshot and can open a pinned analysis run using the URL produced by the Atlas smoke script.
