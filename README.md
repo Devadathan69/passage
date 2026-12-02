@@ -33,6 +33,10 @@ Open [the workspace](http://localhost:3000) and select the created project. Each
 | Liveness and readiness | [Liveness](http://127.0.0.1:8000/healthz), [readiness](http://127.0.0.1:8000/readyz) |
 | MCP (Streamable HTTP) | `http://127.0.0.1:8001/mcp` |
 
+## Onboard a new project
+
+Use **Project overview** to create a live project, upload an IFC and supported documents, and choose the storey. Preflight shows model identities and coverage limitations. The job list opens successful imports in the twin and provides source review for ambiguous inputs. See the intake guide for CSV and XLSX layouts, datasheet labels and movement setup. [Project intake guide](docs/project-intake.md)
+
 ## Run the live Atlas workflow
 
 Run these commands from the root with the API and worker up. Seeding creates a fresh synthetic project, registers the original sources and runs the real IFC importer. Submitting the revised email creates a new project version and an analysis job.

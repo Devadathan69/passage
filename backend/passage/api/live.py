@@ -17,6 +17,7 @@ from passage.application.commands import (
     ImportCommand,
     MatchCorrectionCommand,
     MatchReviewRecord,
+    PlanningContextCommand,
     ScenarioCommand,
     ScenarioRunCommand,
     UpdateEventCommand,
@@ -243,6 +244,14 @@ def get_graph(project_id: UUID, live: Live, principal: Principal, version: Versi
 def list_events(project_id: UUID, live: Live, principal: Principal) -> list[ProjectEvent]:
     with live.project(project_id, principal) as store:
         return store.list_events(project_id)
+
+
+@router.post("/projects/{project_id}/planning-context", status_code=202, tags=["world"])
+def set_planning_context(
+    project_id: UUID, command: PlanningContextCommand, live: Live, principal: Principal,
+    idempotency_key: IdempotencyKey = None,
+) -> JobStatus:
+    return live.queue(project_id, principal, "PLANNING_CONTEXT", command, header_key=idempotency_key)
 
 
 @router.post("/projects/{project_id}/events", status_code=202, tags=["world"])

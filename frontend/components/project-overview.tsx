@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, FolderKanban } from "lucide-react";
 import { useState } from "react";
 
+import { CreateProject, ProjectIntake } from "@/components/project-intake";
+import { ProjectPlanning } from "@/components/project-planning";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { WorkspaceState } from "@/components/workspace-state";
@@ -35,23 +37,27 @@ function ProjectMetadata({ id }: { id: string }) {
 
   const { data } = project;
   return (
-    <Card aria-labelledby="project-title">
-      <h2 className="text-lg font-semibold" id="project-title">{data.name}</h2>
-      {data.synthetic && <p className="mt-1 text-sm text-warning">Synthetic project</p>}
-      <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-        {[
-          ["World version", String(data.world_version)],
-          ["Project timezone", data.timezone],
-          ["Model units", data.model_unit],
-          ["Project ID", data.project_id],
-        ].map(([term, value]) => (
-          <div key={term} className="min-w-0">
-            <dt className="text-muted-foreground">{term}</dt>
-            <dd className="mt-1 break-words font-medium">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </Card>
+    <div className="grid min-w-0 gap-4">
+      <Card aria-labelledby="project-title">
+        <h2 className="text-lg font-semibold" id="project-title">{data.name}</h2>
+        {data.synthetic && <p className="mt-1 text-sm text-warning">Synthetic project</p>}
+        <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+          {[
+            ["World version", String(data.world_version)],
+            ["Project timezone", data.timezone],
+            ["Model units", data.model_unit],
+            ["Project ID", data.project_id],
+          ].map(([term, value]) => (
+            <div key={term} className="min-w-0">
+              <dt className="text-muted-foreground">{term}</dt>
+              <dd className="mt-1 break-words font-medium">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+      <ProjectIntake key={"sources-" + id} project={id} version={data.world_version} />
+      <ProjectPlanning key={"planning-" + id} project={id} version={data.world_version} />
+    </div>
   );
 }
 
@@ -69,48 +75,47 @@ export function ProjectOverview() {
     return <QueryError error={projects.error} retry={() => void projects.refetch()} />;
   }
   if (!projects.data.projects.length && offset === 0) {
-    return (
-      <WorkspaceState title="No projects yet">
-        Create a project through the local API, then return here to open it.
-      </WorkspaceState>
-    );
+    return <CreateProject />;
   }
 
   const nextOffset = projects.data.next_offset;
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[20rem_minmax(0,1fr)]">
-      <Card aria-labelledby="project-list-title">
-        <div className="mb-3 flex items-center gap-2">
-          <FolderKanban aria-hidden="true" size={17} className="text-primary" />
-          <h2 className="font-semibold" id="project-list-title">Projects</h2>
-        </div>
-        <ul className="space-y-2">
-          {projects.data.projects.map((project) => (
-            <li key={project.project_id}>
-              <Button
-                aria-pressed={selected === project.project_id}
-                className="w-full justify-between text-left"
-                onClick={() => selectProject(project.project_id)}
-              >
-                <span className="min-w-0 truncate">{project.name}</span>
-                <ArrowRight aria-hidden="true" size={15} className="shrink-0" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-        {(offset > 0 || nextOffset != null) && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}>
-              Previous
-            </Button>
-            <Button disabled={nextOffset == null} onClick={() => {
-              if (nextOffset != null) setOffset(nextOffset);
-            }}>
-              Next
-            </Button>
+      <div className="grid gap-4">
+        <Card aria-labelledby="project-list-title">
+          <div className="mb-3 flex items-center gap-2">
+            <FolderKanban aria-hidden="true" size={17} className="text-primary" />
+            <h2 className="font-semibold" id="project-list-title">Projects</h2>
           </div>
-        )}
-      </Card>
+          <ul className="space-y-2">
+            {projects.data.projects.map((project) => (
+              <li key={project.project_id}>
+                <Button
+                  aria-pressed={selected === project.project_id}
+                  className="w-full justify-between text-left"
+                  onClick={() => selectProject(project.project_id)}
+                >
+                  <span className="min-w-0 truncate">{project.name}</span>
+                  <ArrowRight aria-hidden="true" size={15} className="shrink-0" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+          {(offset > 0 || nextOffset != null) && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}>
+                Previous
+              </Button>
+              <Button disabled={nextOffset == null} onClick={() => {
+                if (nextOffset != null) setOffset(nextOffset);
+              }}>
+                Next
+              </Button>
+            </div>
+          )}
+        </Card>
+        <CreateProject onCreate={() => setOffset(0)} />
+      </div>
       {selected ? (
         <ProjectMetadata id={selected} />
       ) : (

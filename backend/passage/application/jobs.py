@@ -32,6 +32,7 @@ from .commands import (
     CaptureProfile,
     ImportCommand,
     MatchReviewRecord,
+    PlanningContextCommand,
     ScenarioRunCommand,
     UpdateEventCommand,
 )
@@ -322,6 +323,13 @@ def prepare_job(workflow: Workflow, claim: JobClaim) -> Prepared:
     if job.operation == "ANALYSIS":
         data.setdefault("expected_world_version", job.world_version)
         return Prepared(analysis=run_bundle(workflow, snapshot, AnalysisCommand.model_validate(data)))
+    if job.operation == "PLANNING_CONTEXT":
+        from .planning import apply_planning_context
+
+        target, event = apply_planning_context(
+            snapshot, PlanningContextCommand.model_validate(data), job.job_id,
+        )
+        return Prepared(analysis=run_bundle(workflow, target), snapshot=target, event=event)
     if job.operation == "UPDATE":
         return prepare_event(workflow, snapshot, claim, UpdateEventCommand.model_validate(data))
     if job.operation == "SCENARIO":
