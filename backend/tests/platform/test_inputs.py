@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -121,7 +121,7 @@ def test_email_revised_estimate_preserves_day_precision_and_raw_source_span(atla
     assert estimate.expected_interval.start == datetime(2026, 12, 18, 18, 30, tzinfo=UTC)
     assert estimate.expected_interval.end == datetime(2026, 12, 19, 18, 30, tzinfo=UTC)
     assert estimate.order_line_id == atlas.order_lines[0].order_line_id
-    assert estimate.recorded_at <= source.uploaded_at
+    assert estimate.recorded_at == source.uploaded_at
     heading = revised.evidence[-2].locator
     assert content.decode()[heading.start : heading.end].startswith("Date: Sat, 05 Dec 2026")
     span = revised.evidence[-1].locator
@@ -130,6 +130,32 @@ def test_email_revised_estimate_preserves_day_precision_and_raw_source_span(atla
     again = apply_import(revised, source, content).snapshot
     assert again.deliveries == revised.deliveries
     assert again.evidence == revised.evidence
+
+
+def test_email_original_estimate_preserves_time_and_stale_issue_requires_review(atlas, tmp_path):
+    storage = LocalArtifactStore(tmp_path)
+    original = (ATLAS / "sources" / "supplier-eta-original.eml").read_bytes()
+    revised = (ATLAS / "sources" / "supplier-eta-revised.eml").read_bytes()
+    original_source = register(storage, atlas.project, "original.eml", original, "EMAIL")
+    revised_source = register(storage, atlas.project, "revised.eml", revised, "EMAIL")
+
+    draft = apply_import(atlas, original_source, original).snapshot
+    initial_event = draft.deliveries[-1]
+    assert initial_event.expected_at == datetime(2026, 12, 12, 2, 30, tzinfo=UTC)
+    assert initial_event.recorded_at == original_source.uploaded_at
+    issued = next(ref for ref in draft.evidence if ref.source_kind == "supplier_issued_instant")
+    assert issued.locator.interval.start < initial_event.expected_at
+    assert issued.evidence_id in initial_event.evidence_ids
+
+    updated = apply_import(draft, revised_source, revised).snapshot
+    late_upload = original_source.model_copy(
+        update={
+            "uploaded_at": revised_source.uploaded_at + timedelta(seconds=1),
+            "artifact_id": uuid4(),
+        }
+    )
+    with pytest.raises(ImportReviewRequired, match="predates a recorded revision"):
+        apply_import(updated, late_upload, original)
 
 
 def test_email_mismatched_asset_requires_review(atlas, tmp_path):
@@ -239,6 +265,7 @@ def test_provider_candidate_is_review_only_and_cites_a_literal_quote(atlas, tmp_
     result = captured.value
     assert result.extraction_candidate.estimated_arrival == "2026-12-20"
     assert result.provider_usage.input_tokens == 25
+    assert result.provider_status == "CANDIDATE"
     assert result.evidence[0].locator.start == 0
     assert result.evidence[0].locator.end == len(content)
     assert len(atlas.deliveries) == 1
@@ -339,3 +366,95 @@ def test_gemini_adapter_enforces_schema_and_records_provider_usage(monkeypatch):
     assert result.candidate.line_reference == "PO-042-L3"
     assert result.usage.model_id == "gemini-demo-version"
     assert result.usage.total_tokens == 28
+
+
+@pytest.mark.parametrize(
+    ("response_status", "payload", "provider_status", "tokens"),
+    [
+        (503, b"provider error details", "UNAVAILABLE", None),
+        (200, b"invalid provider JSON", "INVALID_RESPONSE", None),
+        (
+            200,
+            b'{"usageMetadata":{"totalTokenCount":12},"candidates":[{"finishReason":"STOP"}]}',
+            "INVALID_RESPONSE",
+            12,
+        ),
+    ],
+)
+def test_gemini_failures_preserve_sanitized_review_status(
+    atlas, tmp_path, monkeypatch, response_status, payload, provider_status, tokens
+):
+    class Response:
+        status = response_status
+
+        def read(self, limit):
+            return payload
+
+    class Connection:
+        def __init__(self, host, timeout):
+            pass
+
+        def request(self, method, path, body, headers):
+            pass
+
+        def getresponse(self):
+            return Response()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr("passage.providers.gemini.HTTPSConnection", Connection)
+    provider = GeminiExtractionProvider(SecretStr("unit-test-only"), "gemini-demo")
+    content = b"Arrival estimate remains unclear."
+    source = register(LocalArtifactStore(tmp_path), atlas.project, "supplier.txt", content)
+    with pytest.raises(ImportReviewRequired) as captured:
+        apply_import(atlas, source, content, provider=provider)
+    result = captured.value
+    assert result.provider_status == provider_status
+    assert result.provider_usage.model_id == "gemini-demo"
+    assert result.provider_usage.total_tokens == tokens
+    assert result.extraction_candidate is None
+    assert str(result) == "Source evidence must identify one explicit arrival estimate."
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "ETA for PO-042-L3 is not 19 December 2026.",
+        "The expected date for the next ETA update for PO-042-L3 is 19 December 2026.",
+        "ETA for PO-042-L3 is 19 December 2026 at 8:30 pm.",
+        "ETA for PO-042-L3 is 19 December 2026 if the carrier confirms.",
+        "ETA for PO-042-L3 is 2026-12-19T08:30:00.1234567Z.",
+        "ETA for PO-042-L3 is 2026-12-19T08:30:00+05:75.",
+        "ETA is 19 December 2026. PO-042-L3 was discussed separately.",
+        "> ETA for PO-042-L3 is 19 December 2026.",
+    ],
+)
+def test_uncertain_or_unsupported_eta_requires_review(atlas, tmp_path, statement):
+    content = statement.encode()
+    item = register(LocalArtifactStore(tmp_path), atlas.project, "update.txt", content)
+    with pytest.raises(ImportReviewRequired):
+        apply_import(atlas, item, content)
+    assert len(atlas.deliveries) == 1
+
+
+def test_affirmative_eta_keeps_fractional_utc_time(atlas, tmp_path):
+    content = b"ETA for PO-042-L3 is 2026-12-19T08:30:00.1Z."
+    item = register(LocalArtifactStore(tmp_path), atlas.project, "update.txt", content)
+    draft = apply_import(atlas, item, content).snapshot
+    assert draft.deliveries[-1].expected_at == datetime(2026, 12, 19, 8, 30, 0, 100000, UTC)
+
+
+def test_eta_requires_consistent_explicit_order_and_line(atlas, tmp_path):
+    other = atlas.order_lines[0].model_copy(
+        update={
+            "order_reference": "PO-043",
+            "line_reference": "PO-043-L1",
+            "order_line_id": uuid4(),
+        }
+    )
+    atlas.order_lines.append(other)
+    content = b"ETA for PO-043 and PO-042-L3 is 19 December 2026."
+    item = register(LocalArtifactStore(tmp_path), atlas.project, "update.txt", content)
+    with pytest.raises(ImportReviewRequired, match="consistent purchase line"):
+        apply_import(atlas, item, content)

@@ -46,6 +46,8 @@ class GeminiExtractionProvider:
         )
         started = perf_counter()
         connection = HTTPSConnection(HOST, timeout=15)
+        result = {}
+        failure = None
         try:
             connection.request(
                 "POST",
@@ -58,15 +60,19 @@ class GeminiExtractionProvider:
             )
             response = connection.getresponse()
             if response.status != 200:
-                raise unavailable()
-            raw = response.read(MAX_RESPONSE_BYTES + 1)
-            if len(raw) > MAX_RESPONSE_BYTES:
-                raise unavailable()
-            result = json.loads(raw)
-            if not isinstance(result, dict):
-                raise unavailable()
-        except (OSError, ValueError, HTTPException) as error:
-            raise unavailable() from error
+                failure = "UNAVAILABLE"
+            else:
+                raw = response.read(MAX_RESPONSE_BYTES + 1)
+                if len(raw) > MAX_RESPONSE_BYTES:
+                    raise ValueError("Response exceeded the supported size.")
+                decoded = json.loads(raw)
+                if not isinstance(decoded, dict):
+                    raise ValueError("Response was not a JSON object.")
+                result = decoded
+        except (OSError, HTTPException):
+            failure = "UNAVAILABLE"
+        except (ValueError, RecursionError):
+            failure = "INVALID_RESPONSE"
         finally:
             connection.close()
 
@@ -88,18 +94,24 @@ class GeminiExtractionProvider:
             total_tokens=_token_count(usage.get("totalTokenCount")),
         )
 
-        candidate = None
+        if failure is not None:
+            return StructuredExtraction(None, metadata, failure)
         try:
+            candidates = result.get("candidates")
+            feedback = result.get("promptFeedback")
+            if not candidates and isinstance(feedback, dict) and feedback.get("blockReason"):
+                return StructuredExtraction(None, metadata)
             item = result["candidates"][0]
-            if item["finishReason"] == "STOP":
-                output = "".join(
-                    part["text"]
-                    for part in item["content"]["parts"]
-                    if not part.get("thought", False) and "text" in part
-                )
-                candidate = schema.model_validate_json(output)
+            if item["finishReason"] != "STOP":
+                return StructuredExtraction(None, metadata)
+            output = "".join(
+                part["text"]
+                for part in item["content"]["parts"]
+                if not part.get("thought", False) and "text" in part
+            )
+            candidate = schema.model_validate_json(output)
         except (AttributeError, IndexError, KeyError, TypeError, ValueError):
-            pass
+            return StructuredExtraction(None, metadata, "INVALID_RESPONSE")
         return StructuredExtraction(candidate, metadata)
 
 

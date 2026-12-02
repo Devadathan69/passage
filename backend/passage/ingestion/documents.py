@@ -1,6 +1,7 @@
 """Bounded deterministic readers for procurement evidence."""
 
 import csv
+import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -9,6 +10,8 @@ from email import policy
 from email.parser import BytesParser
 from email.utils import parsedate_to_datetime
 from io import BytesIO, StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from zoneinfo import ZoneInfo
 
 from passage.application.errors import unavailable
@@ -21,6 +24,8 @@ from passage.contracts.evidence import (
     WholeArtifact,
 )
 from passage.storage.validation import validate_workbook
+
+from .native import run_parser
 
 MAX_ROWS = 5_000
 MAX_COLUMNS = 100
@@ -37,7 +42,7 @@ MONTHS = {
 MONTHS.update({month[:3]: index for month, index in list(MONTHS.items())})
 DATE = re.compile(
     r"(?<![\w\d])(?:"
-    r"(?P<iso>\d{4}-\d{2}-\d{2})(?:T(?P<iso_time>\d{2}:\d{2}(?::\d{2})?)"
+    r"(?P<iso>\d{4}-\d{2}-\d{2})(?:T(?P<iso_time>\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?)"
     r"(?P<iso_zone>Z|[+-]\d{2}:?\d{2})?)?"
     r"|(?P<day>\d{1,2})[ \t]+(?P<month>[A-Za-z]{3,9})[ \t]+(?P<year>\d{4})"
     r"(?:[ \t]+at[ \t]+(?P<clock>\d{1,2}:\d{2})"
@@ -45,7 +50,25 @@ DATE = re.compile(
     r")(?![\w\d])",
     re.IGNORECASE,
 )
-ESTIMATE = re.compile(r"\b(?:eta|estimat(?:e|ed)|expected|revised\s+arrival)\b", re.IGNORECASE)
+ARRIVAL_CLAUSE = re.compile(
+    r"(?:"
+    r"(?:the\s+)?(?:(?:updated|initial|original|current)\s+)?"
+    r"(?:eta|(?:estimated|expected|revised|updated|initial|original)\s+arrival"
+    r"(?:\s+date)?|arrival\s+estimate)(?:\s+for\s+[^:;!?]{1,200})?\s*(?:is(?:\s+on)?|:|=)"
+    r"|(?:PO|ASSET)-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*"
+    r"(?:\s+for\s+equipment\s+ASSET-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?"
+    r"\s+is\s+expected(?:\s+to\s+arrive)?\s+on"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def arrival_clause(match: re.Match[str]) -> str | None:
+    line = match.string
+    if line.lstrip().startswith(">"):
+        return None
+    clause = re.split(r"[.!?;]\s+", line[: match.start()])[-1].strip()
+    return clause if ARRIVAL_CLAUSE.fullmatch(clause) else None
 
 
 @dataclass(frozen=True)
@@ -228,25 +251,33 @@ def email_source(
 
 
 def pdf_source(content: bytes) -> list[TextSource]:
-    try:
-        import pymupdf
-    except ImportError as error:
-        raise unavailable() from error
+    with TemporaryDirectory() as directory:
+        path = Path(directory)
+        (path / "source.pdf").write_bytes(content)
+        run_parser("pdf", path)
+        pages = json.loads((path / "result.json").read_text(encoding="utf-8"))
+    return [
+        TextSource(text, PageLocator(type="page", page=index))
+        for index, text in enumerate(pages, 1)
+    ]
 
-    try:
-        with pymupdf.open(stream=content, filetype="pdf") as document:
-            if not document.is_pdf or document.needs_pass or document.page_count > MAX_PAGES:
-                raise ValueError("Use a readable PDF of no more than 50 pages.")
-            sources = [
-                TextSource(page.get_text("text"), PageLocator(type="page", page=index))
-                for index, page in enumerate(document, 1)
-            ]
-    except (RuntimeError, pymupdf.FileDataError) as error:
-        raise ValueError("PDF could not be read.") from error
-    if not any(source.text.strip() for source in sources):
+
+def read_pdf_pages(path: Path) -> list[str]:
+    import pymupdf
+
+    sources: list[str] = []
+    remaining = MAX_TEXT_LENGTH
+    with pymupdf.open(path, filetype="pdf") as document:
+        if not document.is_pdf or document.needs_pass or document.page_count > MAX_PAGES:
+            raise ValueError("Use a readable PDF of no more than 50 pages.")
+        for page in document:
+            text = page.get_text("text")
+            remaining -= len(text)
+            if remaining < 0:
+                raise ValueError("PDF exceeds the supported extracted text limit.")
+            sources.append(text)
+    if not any(text.strip() for text in sources):
         raise ValueError("Supply a PDF with selectable text.")
-    if sum(len(source.text) for source in sources) > MAX_TEXT_LENGTH:
-        raise ValueError("PDF exceeds the supported extracted text limit.")
     return sources
 
 
@@ -261,13 +292,12 @@ def read_arrival(match: re.Match[str], project_timezone: str) -> ArrivalDate:
             raise ValueError("Unknown month in ETA.")
         calendar_date = date(int(year), month_number, int(day))
     wall_time = iso_time or clock
+    tail = match.string[match.end() :].strip()
     if wall_time is None:
-        if re.match(
-            r"(?:[ \t]+at\b|T\d|[ \t]+\d{1,2}(?::\d{2}|\s*[ap]m\b))",
-            match.string[match.end() :],
-            re.IGNORECASE,
-        ):
-            raise ValueError("ETA contains an unsupported time format.")
+        tail = re.sub(r"^,\s+local time(?=$|\.)", "", tail, flags=re.IGNORECASE)
+    if tail and not re.match(r"^\.(?:\s|$)", tail):
+        raise ValueError("ETA contains an unsupported qualifier or time format.")
+    if wall_time is None:
         start = datetime.combine(calendar_date, time.min, local_zone)
         end = datetime.combine(calendar_date + timedelta(days=1), time.min, local_zone)
         return ArrivalDate(expected_interval=TimeInterval(start=start, end=end))
@@ -277,11 +307,11 @@ def read_arrival(match: re.Match[str], project_timezone: str) -> ArrivalDate:
     if zone in {"UTC", "Z"}:
         return ArrivalDate(expected_at=datetime.fromisoformat(f"{calendar_date}T{wall_time}+00:00"))
     if zone.startswith(("+", "-")):
+        if int(zone[1:3]) > 23 or int(zone[-2:]) > 59:
+            raise ValueError("ETA contains an invalid UTC offset.")
         return ArrivalDate(expected_at=datetime.fromisoformat(f"{calendar_date}T{wall_time}{zone}"))
     if zone == "IST" and project_timezone not in {"Asia/Kolkata", "Asia/Calcutta"}:
         raise ValueError("ETA timezone was ambiguous.")
-    if not zone and re.match(r"[ \t]+[A-Z]{2,5}\b", match.string[match.end() :]):
-        raise ValueError("ETA timezone was unsupported.")
     moment = datetime.combine(calendar_date, time.fromisoformat(wall_time), local_zone)
     if moment.utcoffset() != moment.replace(fold=1).utcoffset() or moment.astimezone(
         UTC
