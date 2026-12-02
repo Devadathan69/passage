@@ -1,0 +1,295 @@
+"""Transport for uploaded inputs, durable jobs and recorded reasoning results."""
+
+from collections.abc import AsyncIterator
+from typing import Annotated, Literal
+from urllib.parse import quote
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from pydantic import ValidationError
+from starlette.datastructures import UploadFile
+from starlette.formparsers import MultiPartException, MultiPartParser
+
+from passage.application.commands import (
+    AnalysisCommand,
+    CaptureCommand,
+    ImportCommand,
+    MatchReviewRecord,
+    ScenarioCommand,
+    ScenarioRunCommand,
+    UpdateEventCommand,
+)
+from passage.application.errors import PassageError
+from passage.application.queries import evidence_for, missing, projected_snapshot, proof_for
+from passage.application.workflow import Workflow, invalid, safe_validation
+from passage.contracts.analysis import (
+    AnalysisBundle,
+    AnomalyFinding,
+    DependencyProof,
+    GraphProjection,
+    RecoveryResult,
+    RecoveryScenario,
+)
+from passage.contracts.common import ErrorResponse, Timestamp, WorldVersion
+from passage.contracts.evidence import Artifact
+from passage.contracts.geometry import GeometryManifest, ObservationProposal
+from passage.contracts.jobs import JobStatus
+from passage.contracts.mcp import EvidenceLookup
+from passage.contracts.snapshot import ProjectSnapshot
+from passage.contracts.world import (
+    CanonicalEntity,
+    ProjectEvent,
+    ReviewDecisionRequest,
+    ReviewDecisionResult,
+)
+
+from .dependencies import Principal
+
+router = APIRouter(prefix="/api/v1", responses={
+    401: {"model": ErrorResponse}, 403: {"model": ErrorResponse},
+    404: {"model": ErrorResponse}, 409: {"model": ErrorResponse},
+    422: {"model": ErrorResponse}, 503: {"model": ErrorResponse},
+})
+MAX_UPLOAD = 24 * 1024 * 1024
+ArtifactKind = Literal["IFC", "DOCUMENT", "SCHEDULE", "EMAIL", "PHOTO"]
+IdempotencyKey = Annotated[str | None, Header(max_length=128)]
+Version = Annotated[WorldVersion | None, Query()]
+
+
+def get_workflow(request: Request) -> Workflow:
+    return request.app.state.workflow
+
+
+Live = Annotated[Workflow, Depends(get_workflow)]
+
+
+async def bounded_body(request: Request, limit: int) -> AsyncIterator[bytes]:
+    received = 0
+    async for part in request.stream():
+        received += len(part)
+        if received > limit:
+            raise MultiPartException("Upload exceeds the size limit.")
+        yield part
+
+
+@router.post(
+    "/projects/{project_id}/artifacts", status_code=201, tags=["artifacts"],
+    responses={413: {"model": ErrorResponse}},
+    openapi_extra={"requestBody": {"required": True, "content": {
+        "application/octet-stream": {"schema": {"type": "string", "format": "binary"}},
+        "multipart/form-data": {"schema": {
+            "type": "object", "required": ["file", "kind"], "properties": {
+                "file": {"type": "string", "format": "binary"}, "kind": {"type": "string"},
+            },
+        }},
+    }}},
+)
+async def upload(
+    project_id: UUID, request: Request, response: Response, live: Live, principal: Principal,
+    kind: ArtifactKind | None = None, filename: str | None = None,
+) -> Artifact:
+    from starlette.concurrency import run_in_threadpool
+
+    def ensure_access() -> None:
+        with live.project(project_id, principal, write=True):
+            pass
+
+    await run_in_threadpool(ensure_access)
+    try:
+        if request.headers.get("content-type", "").split(";", 1)[0] == "multipart/form-data":
+            parser = MultiPartParser(
+                request.headers, bounded_body(request, MAX_UPLOAD + 64 * 1024), max_files=1,
+                max_fields=1, max_part_size=1024,
+            )
+            form = await parser.parse()
+            try:
+                upload_file = form.get("file")
+                if not isinstance(upload_file, UploadFile):
+                    raise invalid("Supply one file for the artifact.", project_id)
+                kind, filename = form.get("kind"), upload_file.filename
+                content = await upload_file.read(MAX_UPLOAD + 1)
+            finally:
+                await form.close()
+        else:
+            data = bytearray()
+            async for part in bounded_body(request, MAX_UPLOAD):
+                data.extend(part)
+            content = bytes(data)
+    except MultiPartException as exc:
+        if exc.message == "Upload exceeds the size limit.":
+            raise PassageError(413, "VALIDATION_ERROR", exc.message, project_id=project_id) from None
+        raise invalid("The artifact upload is invalid.", project_id) from None
+    if not isinstance(kind, str) or kind not in {"IFC", "DOCUMENT", "SCHEDULE", "EMAIL", "PHOTO"} or not filename:
+        raise invalid("Supply a supported artifact kind and a filename.", project_id)
+    if len(content) > MAX_UPLOAD:
+        raise PassageError(413, "VALIDATION_ERROR", "Upload exceeds the size limit.", project_id=project_id)
+    artifact = await run_in_threadpool(live.upload, project_id, principal, kind, filename, content)
+    response.headers["Location"] = f"/api/v1/projects/{project_id}/artifacts/{artifact.artifact_id}"
+    return artifact
+
+
+@router.get("/projects/{project_id}/artifacts/{artifact_id}", tags=["artifacts"], response_class=Response)
+def download(project_id: UUID, artifact_id: UUID, live: Live, principal: Principal) -> Response:
+    artifact, data = live.download(project_id, principal, artifact_id)
+    return Response(data, media_type=artifact.mime_type, headers={
+        "Content-Disposition": "attachment; filename*=UTF-8''" + quote(artifact.file_name, safe=""),
+        "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+    })
+
+
+@router.post("/projects/{project_id}/imports", status_code=202, tags=["jobs"])
+def start_import(project_id: UUID, command: ImportCommand, live: Live, principal: Principal,
+                 idempotency_key: IdempotencyKey = None) -> JobStatus:
+    return live.queue(project_id, principal, "IMPORT", command, header_key=idempotency_key)
+
+
+@router.get("/jobs/{job_id}", tags=["jobs"])
+def get_job_status(job_id: UUID, live: Live, principal: Principal) -> JobStatus:
+    return live.job(principal, job_id)
+
+
+@router.get("/projects/{project_id}/snapshot", tags=["world"])
+def get_snapshot(project_id: UUID, live: Live, principal: Principal,
+                 version: Version = None, at: Annotated[Timestamp | None, Query()] = None) -> ProjectSnapshot:
+    with live.project(project_id, principal) as store:
+        snapshot = store.snapshot(project_id, version)
+    return projected_snapshot(snapshot, at)
+
+
+@router.get("/projects/{project_id}/geometry", tags=["world"])
+def get_geometry(project_id: UUID, live: Live, principal: Principal,
+                 version: Version = None, at: Annotated[Timestamp | None, Query()] = None) -> GeometryManifest:
+    result = get_snapshot(project_id, live, principal, version, at).geometry
+    if result is None:
+        raise missing(project_id, "Geometry")
+    return result
+
+
+@router.get("/projects/{project_id}/entities/{entity_id}", tags=["world"])
+def get_entity(project_id: UUID, entity_id: UUID, live: Live, principal: Principal,
+               version: Version = None) -> CanonicalEntity:
+    with live.project(project_id, principal) as store:
+        snapshot = store.snapshot(project_id, version)
+    result = next((item for item in snapshot.entities if item.entity_id == entity_id), None)
+    if result is None:
+        raise missing(project_id, "Entity")
+    return result
+
+
+@router.get("/projects/{project_id}/graph", tags=["world"])
+def get_graph(project_id: UUID, live: Live, principal: Principal, version: Version = None) -> GraphProjection:
+    from passage.intelligence.graph import build_graph
+
+    with live.project(project_id, principal) as store:
+        snapshot = store.snapshot(project_id, version)
+    return build_graph(snapshot)
+
+
+@router.get("/projects/{project_id}/events", tags=["world"])
+def list_events(project_id: UUID, live: Live, principal: Principal) -> list[ProjectEvent]:
+    with live.project(project_id, principal) as store:
+        return store.list_events(project_id)
+
+
+@router.post("/projects/{project_id}/events", status_code=202, tags=["world"])
+def create_event(project_id: UUID, command: UpdateEventCommand, live: Live, principal: Principal,
+                 idempotency_key: IdempotencyKey = None) -> JobStatus:
+    return live.queue(project_id, principal, "UPDATE", command, header_key=idempotency_key)
+
+
+@router.post("/projects/{project_id}/observations", status_code=201, tags=["review"])
+def submit_observation(project_id: UUID, command: CaptureCommand, live: Live,
+                       principal: Principal) -> ObservationProposal:
+    try:
+        return live.capture(project_id, principal, command)
+    except ValidationError as exc:
+        raise safe_validation(exc, project_id) from None
+
+
+@router.get("/projects/{project_id}/observations/{observation_id}", tags=["review"])
+def get_observation(project_id: UUID, observation_id: UUID, live: Live,
+                    principal: Principal) -> ObservationProposal:
+    with live.project(project_id, principal) as store:
+        return ObservationProposal.model_validate(store.record(project_id, "observation", observation_id).payload)
+
+
+@router.get("/projects/{project_id}/matches/{match_id}", tags=["review"])
+def get_match(project_id: UUID, match_id: UUID, live: Live, principal: Principal) -> MatchReviewRecord:
+    with live.project(project_id, principal) as store:
+        return MatchReviewRecord.model_validate(store.record(project_id, "match", match_id).payload)
+
+
+@router.post("/projects/{project_id}/reviews", status_code=201, tags=["review"])
+def submit_review(project_id: UUID, command: ReviewDecisionRequest, live: Live,
+                  principal: Principal) -> ReviewDecisionResult:
+    return live.review(project_id, principal, command)
+
+
+@router.post("/projects/{project_id}/analyses", status_code=202, tags=["analysis"])
+def start_analysis(project_id: UUID, command: AnalysisCommand, live: Live, principal: Principal,
+                   idempotency_key: IdempotencyKey = None) -> JobStatus:
+    return live.queue(project_id, principal, "ANALYSIS", command, header_key=idempotency_key)
+
+
+@router.get("/projects/{project_id}/analyses/{run_id}", tags=["analysis"])
+def get_analysis(project_id: UUID, run_id: UUID, response: Response, live: Live,
+                 principal: Principal) -> AnalysisBundle:
+    with live.project(project_id, principal) as store:
+        result = store.analysis(project_id, run_id)
+        if result.world_version != store.get_project(project_id).world_version:
+            response.headers["X-Passage-Historical"] = "true"
+        return result
+
+
+@router.get("/projects/{project_id}/findings", tags=["analysis"])
+def list_findings(project_id: UUID, live: Live, principal: Principal,
+                  version: Version = None) -> list[AnomalyFinding]:
+    with live.project(project_id, principal) as store:
+        selected = store.get_project(project_id).world_version if version is None else version
+        return [
+            AnomalyFinding.model_validate(item.payload)
+            for item in store.list_records(project_id, "finding", world_version=selected)
+        ]
+
+
+@router.get("/projects/{project_id}/proofs/{proof_id}", tags=["analysis"])
+def get_proof(project_id: UUID, proof_id: UUID, live: Live, principal: Principal) -> DependencyProof:
+    with live.project(project_id, principal) as store:
+        return proof_for(store, project_id, proof_id)
+
+
+@router.get("/projects/{project_id}/evidence/{reference_id}", tags=["analysis"])
+def get_evidence(project_id: UUID, reference_id: UUID, live: Live, principal: Principal) -> EvidenceLookup:
+    with live.project(project_id, principal) as store:
+        return evidence_for(store, project_id, reference_id, "evidence")
+
+
+@router.post("/projects/{project_id}/scenarios", status_code=201, tags=["scenarios"])
+def create_scenario(project_id: UUID, command: ScenarioCommand, live: Live,
+                    principal: Principal) -> RecoveryScenario:
+    return live.create_scenario(project_id, principal, command)
+
+
+@router.post("/projects/{project_id}/scenarios/{scenario_id}/evaluate", status_code=202, tags=["scenarios"])
+def evaluate_scenario(project_id: UUID, scenario_id: UUID, command: ScenarioRunCommand,
+                      live: Live, principal: Principal) -> JobStatus:
+    return live.queue_scenario(project_id, principal, scenario_id, command)
+
+
+@router.get("/projects/{project_id}/scenarios/{scenario_id}", tags=["scenarios"])
+def get_scenario(project_id: UUID, scenario_id: UUID, live: Live, principal: Principal) -> RecoveryScenario:
+    with live.project(project_id, principal) as store:
+        return RecoveryScenario.model_validate(store.record(project_id, "scenario", scenario_id).payload)
+
+
+@router.get("/projects/{project_id}/scenario-results/{result_id}", tags=["scenarios"])
+def get_scenario_result(project_id: UUID, result_id: UUID, live: Live, principal: Principal) -> RecoveryResult:
+    with live.project(project_id, principal) as store:
+        record = store.record(project_id, "scenario_result", result_id)
+        return RecoveryResult.model_validate(record.payload)
+
+
+@router.get("/projects/{project_id}/metrics", tags=["jobs"])
+def get_metrics(project_id: UUID, live: Live, principal: Principal) -> dict:
+    with live.project(project_id, principal) as store:
+        return store.metrics(project_id) | {"model_provider": live.settings.model_provider}

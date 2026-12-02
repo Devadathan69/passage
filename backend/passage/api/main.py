@@ -13,14 +13,15 @@ from sqlalchemy.orm import sessionmaker
 
 from passage.application.errors import unavailable
 from passage.application.projects import ProjectService
+from passage.application.workflow import Workflow
 from passage.contracts.common import ErrorResponse, HealthResponse
 from passage.logging import configure_logging
 from passage.persistence.database import make_engine
 from passage.persistence.models import ProjectRow
 from passage.settings import Settings
-from passage.storage.local import LocalArtifactStore
 
 from .errors import error_response, install_handlers
+from .live import router as live_router
 from .routes import router
 from .session import router as session_router
 
@@ -35,8 +36,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         configure_logging(config.log_level)
         engine = make_engine(config)
         app.state.engine = engine
-        app.state.projects = ProjectService(sessionmaker(engine, expire_on_commit=False))
-        app.state.storage = LocalArtifactStore(config.artifact_root)
+        sessions = sessionmaker(engine, expire_on_commit=False)
+        app.state.projects = ProjectService(sessions)
+        app.state.workflow = Workflow(sessions, config)
+        app.state.storage = app.state.workflow.storage
         try:
             yield
         finally:
@@ -46,6 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = config
     install_handlers(app)
     app.include_router(router)
+    app.include_router(live_router)
     app.include_router(session_router)
 
     @app.middleware("http")
@@ -80,7 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=config.allowed_origins,
         allow_methods=["GET", "POST"],
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
-        expose_headers=["X-Request-ID", "Location"],
+        expose_headers=["X-Request-ID", "Location", "X-Passage-Historical"],
     )
 
     @app.get("/healthz", tags=["health"])

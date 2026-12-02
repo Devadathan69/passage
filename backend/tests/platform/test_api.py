@@ -3,7 +3,6 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from passage.api.main import create_app
-from passage.api.routes import PLANNED_ROUTES
 from passage.contracts.common import ErrorResponse
 from passage.settings import Settings
 
@@ -42,24 +41,17 @@ def test_project_policy_and_validation_redact_inputs():
         assert disabled.get("/api/v1/projects").status_code == 403
 
 
-def test_rest_reservations_are_advertised_and_report_unimplemented():
+def test_live_routes_advertise_typed_input_and_validate_before_database():
     settings = Settings(app_secret="", allow_local_project_access=True)
-    client = TestClient(create_app(settings))
-    paths = client.get("/openapi.json").json()["paths"]
-    project_id = str(uuid4())
-    for method, path, operation in PLANNED_ROUTES:
-        full_path = f"/api/v1{path}"
-        assert paths[full_path][method.lower()]["operationId"] == operation
-        request_path = full_path
-        for part in path.split("/"):
-            if part.startswith("{"):
-                request_path = request_path.replace(part, project_id)
-        response = client.request(method, request_path)
-        assert response.status_code == 501
-        error = ErrorResponse.model_validate(response.json())
-        assert error.code == "NOT_IMPLEMENTED"
-        assert error.operation == operation
-    assert client.get("/api/v1/projects/invalid/geometry").status_code == 422
+    with TestClient(create_app(settings)) as client:
+        paths = client.get("/openapi.json").json()["paths"]
+        prefix = "/api/v1/projects/{project_id}"
+        assert "202" in paths[prefix + "/imports"]["post"]["responses"]
+        assert "application/json" in paths[prefix + "/imports"]["post"]["requestBody"]["content"]
+        assert "multipart/form-data" in paths[prefix + "/artifacts"]["post"]["requestBody"]["content"]
+        assert "200" in paths["/api/v1/jobs/{job_id}"]["get"]["responses"]
+        assert client.post(f"/api/v1/projects/{uuid4()}/imports", json={}).status_code == 422
+        assert client.get("/api/v1/projects/invalid/geometry").status_code == 422
 
 
 def test_local_cors_matches_the_configured_origin():

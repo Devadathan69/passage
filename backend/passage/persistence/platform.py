@@ -751,9 +751,23 @@ class PlatformStore:
             .where(AuditRow.project_id == project_id)
             .group_by(AuditRow.action)
         )
+        details = AuditRow.details
+        provider = details["provider"].as_string()
+        model = details["model_id"].as_string()
+        usage = self.session.execute(
+            select(provider, model, func.count(), func.sum(details["input_tokens"].as_integer()),
+                   func.sum(details["output_tokens"].as_integer()))
+            .where(AuditRow.project_id == project_id, AuditRow.action == "MODEL_EXTRACTION")
+            .group_by(provider, model)
+        )
         return {
             "project_id": str(project_id),
             "jobs": dict(statuses.tuples().all()),
+            "provider_usage": [
+                {"provider": name, "model_id": model_id, "requests": count,
+                 "input_tokens": inputs, "output_tokens": outputs, "estimated_cost_usd": None}
+                for name, model_id, count, inputs, outputs in usage
+            ],
             "actions": {
                 action: {"count": count, "avg_duration_ms": mean} for action, count, mean in actions
             },
