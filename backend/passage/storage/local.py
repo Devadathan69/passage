@@ -42,6 +42,13 @@ class LocalArtifactStore:
     def read(self, digest: str) -> bytes:
         return self._path(digest).read_bytes()
 
+    def read_verified(self, digest: str, size_bytes: int) -> bytes:
+        with self._path(digest).open("rb") as stream:
+            data = stream.read(size_bytes + 1)
+        if len(data) != size_bytes or hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError("Stored artifact does not match its registered metadata.")
+        return data
+
     def _path(self, digest: str) -> Path:
         if not SHA256.fullmatch(digest):
             raise ValueError("An artifact key must be a lowercase SHA-256 digest")
