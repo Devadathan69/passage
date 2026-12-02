@@ -1,6 +1,6 @@
 # Tabletop capture measurements
 
-Use the [Atlas calibration board](../../data/atlas/captures/README.md). Photograph the clear entrance and the same board after moving the tag into the entrance. Keep the original files. Record the frame width and height and measure each tag centre from the bottom-left corner of the printed frame, using a ruler and the axes printed on the board. Select the error tolerance before calibrating. At 1:50, one millimetre on paper represents 0.05 model metres.
+Use the [Atlas calibration board](../../data/atlas/captures/README.md). Photograph the clear entrance and the same board after moving the tag into the entrance. Keep the original files. Record the frame width and height and measure each tag centre from the bottom-left corner of the printed frame, using a ruler and the axes printed on the board. Select the error tolerance before calibrating. Enter ruler uncertainty as a radial bound in millimetres. Two orthogonal offsets each bounded by 0.5 mm give a radial bound of about 0.71 mm. At 1:50, one millimetre on paper represents 0.05 model metres.
 
 Copy this manifest into ignored local storage and replace the paths, timestamps and example measurements with observed values.
 

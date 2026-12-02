@@ -14,6 +14,8 @@ async (page) => {
   await page.screenshot({ path: "onboarding.png", fullPage: true });
   await twin.click();
   await page.getByText(name, { exact: false }).first().waitFor({ timeout: 20_000 });
-  await page.getByText("v1", { exact: true }).first().waitFor();
+  const version = page.getByRole("combobox", { name: "World version", exact: true });
+  await version.waitFor();
+  if ((await version.inputValue()) !== "1") throw new Error("The published viewer did not select version 1.");
   return page.url();
 }
