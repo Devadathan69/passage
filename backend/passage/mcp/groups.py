@@ -4,7 +4,7 @@ import json
 import logging
 from collections.abc import Callable
 from time import perf_counter
-from typing import Literal, TypeVar
+from typing import TypeVar
 from uuid import UUID, uuid5
 
 from mcp.server.fastmcp import FastMCP
@@ -57,23 +57,18 @@ from passage.contracts.mcp import (
     RootCauseTrace,
     ScenarioEvaluation,
     SimulateChangeRequest,
-    SnapshotToolInput,
     TraceRootCauseRequest,
     UpdateObservationRequest,
 )
 from passage.contracts.snapshot import ProjectSnapshot
 
+from .investigation import InvestigationResultsRequest, RecordedInvestigationResult
 from .scope import scoped_snapshot
 
 logger = logging.getLogger("passage.mcp")
 T = TypeVar("T")
 READ = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 COMPUTE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
-
-
-class InvestigationResultsRequest(SnapshotToolInput):
-    kind: Literal["analysis", "recovery"]
-    reference_id: UUID | None = None
 
 
 def movement(snapshot: ProjectSnapshot, equipment_id: UUID):
@@ -363,35 +358,32 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
     @server.tool(annotations=READ)
     async def get_investigation_results(
         request: InvestigationResultsRequest,
-    ) -> AnalysisBundle | RecoveryResult | ErrorResponse:
-        """Read a recorded analysis or recovery result pinned to the current world version."""
-        def run() -> AnalysisBundle | RecoveryResult:
+    ) -> RecordedInvestigationResult | ErrorResponse:
+        """Read an explicitly selected analysis or recovery result for the current world version."""
+        def run() -> RecordedInvestigationResult:
             project_id = request.project_id
+            reference_id = request.reference_id
             with workflow.project(project_id, principal()) as store:
                 if store.get_project(project_id).world_version != request.world_version:
                     raise invalid("Investigation requires the current world version.", project_id)
                 if request.kind == "analysis":
-                    if request.reference_id is not None:
-                        result = store.analysis(project_id, request.reference_id)
-                    else:
-                        records = store.list_records(
-                            project_id, "analysis", world_version=request.world_version, limit=1,
-                        )
-                        if not records:
-                            raise invalid("No recorded analysis for this world version.", project_id)
-                        result = AnalysisBundle.model_validate(records[0].payload)
+                    record = store.record(project_id, "analysis", reference_id)
+                    result = AnalysisBundle.model_validate(record.payload)
                 else:
-                    if request.reference_id is None:
-                        raise invalid("Supply an evaluated recovery result ID.", project_id)
-                    record = store.maybe_record(project_id, "scenario_result", request.reference_id)
+                    record = store.maybe_record(project_id, "scenario_result", reference_id)
                     if record is not None:
                         result = RecoveryResult.model_validate(record.payload)
                     else:
-                        record = store.record(project_id, "recovery", request.reference_id)
+                        record = store.record(project_id, "recovery", reference_id)
                         result = RecoveryResult.model_validate(record.payload["result"])
-                if (result.project_id, result.world_version) != (project_id, request.world_version):
+                if record.world_version != request.world_version or (
+                    result.project_id, result.world_version
+                ) != (project_id, request.world_version):
                     raise invalid("The result belongs to a different world version.", project_id)
-            return result
+                return RecordedInvestigationResult(
+                    project_id=project_id, world_version=request.world_version, kind=request.kind,
+                    reference_id=record.record_id, recorded_at=record.recorded_at, result=result,
+                )
         return await call(request.project_id, "GET_INVESTIGATION_RESULTS", run)
 
     @server.tool(annotations=READ)

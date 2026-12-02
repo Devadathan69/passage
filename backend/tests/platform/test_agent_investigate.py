@@ -1,7 +1,7 @@
 import asyncio
 import json
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -14,9 +14,11 @@ from pydantic import SecretStr
 
 from passage.agent.investigate import FINISH, investigate
 from passage.agent.model import GeminiModel
+from passage.agent.results import project_data
 from passage.application.errors import PassageError
+from passage.contracts.evidence import EntityLocator, EvidenceReference
 from passage.contracts.mcp import ProjectLookupResult
-from passage.contracts.world import Project
+from passage.contracts.world import EntityAlias, Fact, Project
 from passage.mcp.groups import READ, register_tools
 from passage.providers import ProviderUsage
 
@@ -81,11 +83,12 @@ class Session:
                 "type": "object", "required": ["request"], "properties": {
                     "request": {
                         "type": "object",
-                        "required": ["project_id", "world_version", "kind"],
+                        "required": ["project_id", "world_version", "kind", "reference_id"],
                         "properties": {
                             "project_id": {"type": "string", "format": "uuid"},
                             "world_version": {"type": "integer"},
                             "kind": {"type": "string", "enum": ["analysis", "recovery"]},
+                            "reference_id": {"type": "string", "format": "uuid"},
                         },
                     },
                 },
@@ -122,24 +125,27 @@ def request(project=PROJECT, **fields):
 
 def test_unsafe_calls_fail_closed_and_trace_is_redacted():
     session = Session(get_investigation_results={"result": "malformed"})
+    run_id = uuid4()
+    ref = {"reference_id": str(run_id)}
     model = Model(
         [
             call("simulate_change", {"secret": PRIVATE_DOCUMENT_TEXT}),
             call("get_investigation_results", request(PROJECT.model_copy(update={"project_id": uuid4()}),
-                                                     kind="analysis")),
+                                                     kind="analysis", **ref)),
             call("get_investigation_results", request(PROJECT.model_copy(update={"world_version": 1}),
-                                                     kind="analysis")),
-            call("get_investigation_results", request(kind="invented")),
-            call("get_investigation_results", request(kind="analysis")),
+                                                     kind="analysis", **ref)),
+            call("get_investigation_results", request(kind="invented", **ref)),
+            call("get_investigation_results", request(kind="recovery", **ref)),
+            call("get_investigation_results", request(kind="analysis", **ref)),
         ],
-        [finish([6], evidence=[uuid4()])],
+        [finish([7], evidence=[uuid4()])],
     )
-    report = run(session, model)
+    report = run(session, model, run_id=run_id)
     assert report.status == "REVIEW_REQUIRED"
     assert report.reason == "UNVERIFIED_CITATION"
     assert [row.error for row in report.trace if row.error] == [
         "TOOL_NOT_ALLOWED", "PROJECT_SCOPE_MISMATCH", "WORLD_VERSION_MISMATCH",
-        "INVALID_ARGUMENTS_OR_RESULT", "MALFORMED_TOOL_RESULT",
+        "INVALID_ARGUMENTS_OR_RESULT", "OPERATOR_RESULT_ID_REQUIRED", "MALFORMED_TOOL_RESULT",
     ]
     assert [name for name, _ in session.calls] == [
         "get_project", "get_investigation_results", "get_project",
@@ -173,7 +179,7 @@ def test_version_recheck_and_tool_budget():
 def test_review_job_stops_before_model():
     job_id = uuid4()
     session = Session(get_job_status={
-        "project_id": str(PROJECT.project_id), "world_version": 2, "job_id": str(job_id),
+        "project_id": str(PROJECT.project_id), "world_version": 1, "job_id": str(job_id),
         "operation": "IMPORT", "status": "WAITING_FOR_REVIEW", "attempt_count": 1,
         "created_at": PROJECT.created_at.isoformat(), "updated_at": PROJECT.created_at.isoformat(),
     })
@@ -183,11 +189,67 @@ def test_review_job_stops_before_model():
     assert model.turns == 0
 
 
+def test_successful_job_authorizes_only_its_exact_result():
+    job_id, authorized, unrelated = uuid4(), uuid4(), uuid4()
+    session = Session(
+        get_job_status={
+            "project_id": str(PROJECT.project_id), "world_version": PROJECT.world_version,
+            "job_id": str(job_id), "operation": "ANALYSIS", "status": "SUCCEEDED",
+            "result_id": str(authorized), "attempt_count": 1,
+            "created_at": PROJECT.created_at.isoformat(), "updated_at": PROJECT.created_at.isoformat(),
+        },
+        get_investigation_results={"result": "malformed"},
+    )
+    model = Model(
+        [
+            call("get_investigation_results", request(kind="analysis", reference_id=str(unrelated))),
+            call("get_investigation_results", request(kind="analysis", reference_id=str(authorized))),
+        ],
+        [finish([])],
+    )
+    report = run(session, model, job_id=job_id)
+    assert [row.error for row in report.trace if row.error] == [
+        "OPERATOR_RESULT_ID_REQUIRED", "MALFORMED_TOOL_RESULT",
+    ]
+    assert [args["request"]["reference_id"] for name, args in session.calls
+            if name == "get_investigation_results"] == [str(authorized)]
+
+
+def test_queued_import_publishes_requested_version_before_investigation():
+    job_id, result_id = uuid4(), uuid4()
+
+    class ImportSession(Session):
+        async def call_tool(self, name, args):
+            if name == "get_job_status" and self.calls:
+                self.project = PROJECT
+                self.outputs[name].update(status="SUCCEEDED", result_id=str(result_id))
+            return await super().call_tool(name, args)
+
+    session = ImportSession(
+        get_job_status={
+            "project_id": str(PROJECT.project_id), "world_version": 1, "job_id": str(job_id),
+            "operation": "IMPORT", "status": "QUEUED", "attempt_count": 0,
+            "created_at": PROJECT.created_at.isoformat(), "updated_at": PROJECT.created_at.isoformat(),
+        },
+        get_investigation_results={"result": "malformed"},
+    )
+    session.project = PROJECT.model_copy(update={"world_version": 1})
+    model = Model(
+        [call("get_investigation_results", request(kind="analysis", reference_id=str(result_id)))],
+        [finish([])],
+    )
+    report = run(session, model, job_id=job_id)
+    assert [entry.tool for entry in report.trace] == [
+        "get_job_status", "get_job_status", "get_project", "get_investigation_results", "get_project",
+    ]
+    assert report.trace[2].status == "OK"
+    assert report.trace[3].error == "MALFORMED_TOOL_RESULT"
+
+
 def test_agent_over_real_mcp_with_atlas_results(monkeypatch):
     pytest.importorskip("ifcopenshell")
     from benchmarks.atlas import atlas_model
     from benchmarks.workspace import amended_snapshot
-
     from passage.contracts.snapshot import AnalysisScope
     from passage.intelligence.pipeline import run_analysis
     from passage.intelligence.support import scope
@@ -203,6 +265,41 @@ def test_agent_over_real_mcp_with_atlas_results(monkeypatch):
     first = next(iter(artifacts))
     artifacts[first] = artifacts[first].model_copy(update={"file_name": PRIVATE_DOCUMENT_TEXT})
 
+    # Native IFC bootstrap may give the asset an opaque canonical ID. Expose its
+    # typed source Tag, while omitting unsupported alias values and display names.
+    equipment_id = snapshot.movements[0].equipment_id
+    asset = next(item for item in snapshot.entities if item.entity_id == equipment_id)
+    asset.canonical_tag = "IFC-" + asset.entity_id.hex
+    asset.display_name = PRIVATE_DOCUMENT_TEXT
+    artifact = next(item for item in snapshot.artifacts if item.kind == "IFC")
+    source = EvidenceReference(
+        **scope(snapshot), artifact_id=artifact.artifact_id, evidence_id=uuid4(),
+        source_kind="ifc_entity", source_version=artifact.revision,
+        locator=EntityLocator(type="entity", entity_id=equipment_id),
+    )
+    snapshot.evidence.append(source)
+    asset.aliases.extend([
+        EntityAlias(external_system="vendor", external_id="P07", evidence_id=source.evidence_id,
+                    resolution_status="EXACT_MATCH"),
+        EntityAlias(external_system="vendor", external_id="UNVERIFIED", evidence_id=uuid4(),
+                    resolution_status="EXACT_MATCH"),
+        EntityAlias(external_system="vendor", external_id="PROPOSED", evidence_id=source.evidence_id,
+                    resolution_status="CANDIDATE"),
+    ])
+    snapshot.facts.extend(
+        Fact(
+            **scope(snapshot), fact_id=uuid4(), entity_id=equipment_id, field=name, value=value,
+            layer="BASELINE", status="RECORDED", review_status="UNREVIEWED",
+            validity={"recorded_at": snapshot.effective_at, "valid_from": snapshot.effective_at},
+            evidence_ids=[source.evidence_id],
+        )
+        for name, value in [("ifc.Tag", "PUMP-07"), ("ifc.Name", PRIVATE_DOCUMENT_TEXT)]
+    )
+    projection = project_data(snapshot)
+    assert {part["value"] for entity in projection["entities"] if entity["entity_id"] == str(equipment_id)
+            for part in entity.get("source_identifiers", [])} >= {"PUMP-07", "P07"}
+    assert all(value not in json.dumps(projection) for value in (PRIVATE_DOCUMENT_TEXT, "PROPOSED", "UNVERIFIED"))
+
     class Store:
         def get_project(self, project_id):
             assert project_id == snapshot.project_id
@@ -211,18 +308,16 @@ def test_agent_over_real_mcp_with_atlas_results(monkeypatch):
         def audit(self, *args, **kwargs):
             pass
 
-        def list_records(self, project_id, kind, *, world_version, limit):
-            assert (project_id, kind, world_version, limit) == (
-                snapshot.project_id, "analysis", snapshot.world_version, 1,
-            )
-            return [SimpleNamespace(payload=bundle.model_dump(mode="json"))]
-
         def record(self, project_id, kind, record_id):
             assert project_id == snapshot.project_id
-            record = proof if kind == "proof" else references[record_id]
+            if kind == "analysis":
+                assert record_id == bundle.run_id
+                record = bundle
+            else:
+                record = proof if kind == "proof" else references[record_id]
             return SimpleNamespace(
                 payload=record.model_dump(mode="json"), world_version=record.world_version,
-                historical=False,
+                record_id=record_id, historical=False, recorded_at=PROJECT.created_at,
             )
 
         def maybe_record(self, project_id, kind, record_id):
@@ -277,32 +372,46 @@ def test_agent_over_real_mcp_with_atlas_results(monkeypatch):
 
     source_calls = [evidence_call(key) for key in keys]
     model = Model(
-        [call("get_investigation_results", request(snapshot.project, kind="analysis"))],
+        [call("get_investigation_results", request(
+            snapshot.project, kind="analysis", reference_id=str(bundle.run_id),
+        ))],
         [evidence_call(proof.proof_id, "proof")],
         *[source_calls[offset:offset + 8] for offset in range(0, len(source_calls), 8)],
         [finish([2], evidence=keys, proofs=[proof.proof_id])],
     )
     move = snapshot.movements[0]
-    when = snapshot.planned_site_changes[0].effective_at.isoformat()
+    change_time = snapshot.planned_site_changes[0].effective_at
+    when = change_time.isoformat()
+    duration_s = next(item.duration_s for item in snapshot.activities if item.activity_id == move.activity_id)
+    route_args = {
+        "equipment_id": str(move.equipment_id), "start": move.start.model_dump(mode="json"),
+        "target": move.target.model_dump(mode="json"),
+    }
+    horizon = {"start": when, "end": (change_time + timedelta(days=2)).isoformat()}
     blocked = Model(
         [call("query_twin_at_time", request(snapshot.project, effective_at=when))],
-        [call("assess_move_in", request(
-            snapshot.project, effective_at=when, equipment_id=str(move.equipment_id),
-            start=move.start.model_dump(mode="json"), target=move.target.model_dump(mode="json"),
-        ))],
+        [
+            call("find_access_windows", request(snapshot.project, **route_args, horizon=horizon,
+                                               duration_s=duration_s - 1)),
+            call("find_access_windows", request(snapshot.project, **route_args, horizon=horizon,
+                                               duration_s=duration_s)),
+            call("assess_move_in", request(snapshot.project, effective_at=when, **route_args)),
+        ],
         [evidence_call(proof.evidence[0].evidence_id)],
-        [finish([3], evidence=[proof.evidence[0].evidence_id])],
+        [finish([5], evidence=[proof.evidence[0].evidence_id])],
     )
 
-    async def check(model, question):
+    async def check(model, question, run_id=None):
         # The in-memory transport initializes the SDK session before yielding it.
         async with create_connected_server_and_client_session(server) as session:
             return await investigate(
                 session, model, project_id=snapshot.project_id, world_version=snapshot.world_version,
-                question=question, timeout=20,
+                question=question, timeout=20, run_id=run_id,
             )
 
-    report = asyncio.run(check(model, "What does the changed ETA do to the recorded schedule?"))
+    report = asyncio.run(check(model, "What does the changed ETA do to the recorded schedule?", bundle.run_id))
+    assert [source.reference_id for source in report.recorded_result_sources] == [bundle.run_id]
+    assert report.recorded_result_sources[0].recorded_at == PROJECT.created_at
     assert report.schedule_status == "INFEASIBLE_IN_MODEL", report
     assert report.proof_ids == bundle.proof_ids
     assert set(report.finding_ids) == {x.finding_id for x in bundle.finding_records}
@@ -312,9 +421,15 @@ def test_agent_over_real_mcp_with_atlas_results(monkeypatch):
     assert PRIVATE_DOCUMENT_TEXT not in report.model_dump_json()
     move_report = asyncio.run(check(blocked, "Is the modeled route blocked after the partition?"))
     assert move_report.checks[0].result["status"] == "BLOCKED_IN_MODEL", move_report
+    check_data = move_report.checks[0].result
+    assert check_data["modeled_time_selection"]["source"] == "model_selected"
+    assert check_data["recorded_movement"]["duration_s"] == duration_s
     assert [x.tool for x in move_report.trace] == [
-        "get_project", "query_twin_at_time", "assess_move_in", "get_evidence", "get_project",
+        "get_project", "query_twin_at_time", "find_access_windows", "find_access_windows",
+        "assess_move_in", "get_evidence", "get_project",
     ]
+    assert move_report.trace[2].error == "MOVEMENT_DURATION_MISMATCH"
+    assert move_report.trace[3].status == "OK"
 
 
 def test_gemini_rest_preserves_signed_calls_and_reports_usage():

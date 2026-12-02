@@ -1,6 +1,7 @@
 """Validate MCP results and keep raw project text out of model context."""
 
 import re
+from collections import defaultdict
 from typing import Literal
 
 from pydantic import TypeAdapter
@@ -12,18 +13,19 @@ from passage.contracts.analysis import (
     RecoveryResult,
 )
 from passage.contracts.common import Contract, NonEmpty
-from passage.contracts.evidence import EvidenceReference
+from passage.contracts.evidence import EntityLocator, EvidenceReference
 from passage.contracts.geometry import MotionPlanningResult
 from passage.contracts.jobs import JobStatus
 from passage.contracts.mcp import EvidenceLookup, ProjectLookupResult, RootCauseTrace
 from passage.contracts.snapshot import ProjectSnapshot
+from passage.mcp.investigation import RecordedInvestigationResult
 
 CANONICAL_TAG = re.compile(r"[A-Za-z0-9_.:-]{1,80}")
 
 ADAPTERS = {
     "get_project": TypeAdapter(ProjectLookupResult),
     "get_job_status": TypeAdapter(JobStatus),
-    "get_investigation_results": TypeAdapter(AnalysisBundle | RecoveryResult),
+    "get_investigation_results": TypeAdapter(RecordedInvestigationResult),
     "query_twin_at_time": TypeAdapter(ProjectSnapshot),
     "assess_move_in": TypeAdapter(MotionPlanningResult),
     "find_access_windows": TypeAdapter(AccessWindowResult),
@@ -57,14 +59,60 @@ def impact(result: ImpactAnalysisResult) -> dict:
     ) | {"evidence_ids": refs(result.evidence)}
 
 
+def entity_identifiers(snapshot: ProjectSnapshot) -> list[dict]:
+    artifacts = {item.artifact_id: item for item in snapshot.artifacts}
+    evidence = {
+        item.evidence_id: item for item in snapshot.evidence
+        if item.artifact_id in artifacts
+        and artifacts[item.artifact_id].revision == item.source_version
+    }
+    ifc_tags = defaultdict(set)
+    for fact in snapshot.facts:
+        if (
+            fact.field != "ifc.Tag" or fact.status not in {"RECORDED", "HUMAN_REVIEWED"}
+            or fact.review_status == "REJECTED" or not isinstance(fact.value, str)
+            or not CANONICAL_TAG.fullmatch(fact.value)
+        ):
+            continue
+        for evidence_id in fact.evidence_ids:
+            ref = evidence.get(evidence_id)
+            if (
+                ref is not None and artifacts[ref.artifact_id].kind == "IFC"
+                and isinstance(ref.locator, EntityLocator) and ref.locator.entity_id == fact.entity_id
+            ):
+                ifc_tags[fact.entity_id].add((fact.value, str(ref.evidence_id), "IFC_TAG"))
+
+    entities = []
+    for item in snapshot.entities:
+        identifiers = set()
+        if item.lifecycle_status == "ACTIVE":
+            identifiers.update(ifc_tags.get(item.entity_id, ()))
+            identifiers.update(
+                (alias.external_id, str(alias.evidence_id), "ALIAS")
+                for alias in item.aliases
+                if alias.resolution_status in {"EXACT_MATCH", "HUMAN_REVIEWED"}
+                and CANONICAL_TAG.fullmatch(alias.external_id)
+                and (ref := evidence.get(alias.evidence_id)) is not None
+                and (not isinstance(ref.locator, EntityLocator) or ref.locator.entity_id == item.entity_id)
+            )
+        entity = fields(item, "entity_id", "type")
+        if CANONICAL_TAG.fullmatch(item.canonical_tag):
+            entity["canonical_tag"] = item.canonical_tag
+        if identifiers:
+            entity["source_identifiers"] = [
+                {"value": name, "evidence_id": evidence_id, "kind": kind}
+                for name, evidence_id, kind in sorted(
+                    identifiers, key=lambda entry: (entry[2] != "IFC_TAG", entry[0], entry[1]),
+                )[:6]
+            ]
+        entities.append(entity)
+    return entities
+
+
 def snapshot(result: ProjectSnapshot) -> dict:
     return {
         "effective_at": result.effective_at.isoformat(),
-        "entities": [
-            fields(item, "entity_id", "type")
-            | ({"canonical_tag": item.canonical_tag} if CANONICAL_TAG.fullmatch(item.canonical_tag) else {})
-            for item in result.entities
-        ],
+        "entities": entity_identifiers(result),
         "movements": [fields(
             item, "activity_id", "equipment_id", "floor_id", "start", "target", "evidence_ids",
         ) for item in result.movements],
@@ -86,7 +134,7 @@ def snapshot(result: ProjectSnapshot) -> dict:
 
 
 def project_data(result: Contract) -> dict:
-    """Only give Gemini project identifiers, canonical tags, and typed engineering data."""
+    """Only give Gemini project identifiers, evidence-backed identifiers and typed engineering data."""
     match result:
         case ProjectSnapshot():
             return snapshot(result)

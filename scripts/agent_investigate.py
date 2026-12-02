@@ -19,8 +19,13 @@ from pydantic import SecretStr
 BACKEND = Path(__file__).resolve().parents[1] / "backend"
 sys.path.insert(0, str(BACKEND))
 
-from passage.agent.investigate import MAX_TOOL_CALLS, InvestigationReport, investigate
-from passage.agent.model import GeminiModel
+from passage.agent.investigate import (  # noqa: E402 - load the source checkout.
+    MAX_RECOVERY_IDS,
+    MAX_TOOL_CALLS,
+    InvestigationReport,
+    investigate,
+)
+from passage.agent.model import GeminiModel  # noqa: E402
 
 SERVER_ENV = {
     "PASSAGE_DATABASE_URL", "PASSAGE_PRINCIPAL_TOKENS", "PASSAGE_MCP_STDIO_TOKEN",
@@ -65,7 +70,8 @@ async def run(args: argparse.Namespace) -> InvestigationReport:
                     await session.initialize()
                 report = await investigate(
                     session, model, project_id=args.project_id, world_version=args.world_version,
-                    question=args.question, job_id=args.job_id, tool_limit=args.tool_limit,
+                    question=args.question, job_id=args.job_id, run_id=args.run_id,
+                    recovery_ids=tuple(args.recovery_id), tool_limit=args.tool_limit,
                     timeout=args.timeout,
                 )
             return report
@@ -86,11 +92,18 @@ def main() -> None:
     parser.add_argument("question")
     parser.add_argument("--url", help="Streamable HTTP URL. Omit to start the local stdio server.")
     parser.add_argument("--job-id", type=UUID, help="Poll an explicitly supplied registered job.")
+    parser.add_argument("--run-id", type=UUID, help="Read the explicitly selected recorded analysis.")
+    parser.add_argument(
+        "--recovery-id", type=UUID, default=[], action="append",
+        help="Read an explicitly selected recorded recovery result. Can be repeated.",
+    )
     parser.add_argument("--timeout", type=float, default=90, help="Wall-time budget in seconds.")
     parser.add_argument("--tool-limit", type=int, default=MAX_TOOL_CALLS)
     args = parser.parse_args()
     if args.world_version < 0 or not 5 <= args.timeout <= 120 or not 2 <= args.tool_limit <= MAX_TOOL_CALLS:
         parser.error("Use a nonnegative version, a 5–120 second timeout and a supported tool limit.")
+    if len(args.recovery_id) > MAX_RECOVERY_IDS:
+        parser.error(f"Supply at most {MAX_RECOVERY_IDS} recovery result IDs.")
     if args.url:
         try:
             url = urlsplit(args.url)

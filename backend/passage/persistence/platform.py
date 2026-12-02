@@ -49,6 +49,7 @@ class StoredRecord:
     record_id: UUID
     payload: Payload
     historical: bool
+    recorded_at: datetime
 
 
 def _not_found(project_id: UUID | None, message: str) -> PassageError:
@@ -97,6 +98,7 @@ def _stored(row: PlatformRecordRow, current_version: int) -> StoredRecord:
         record_id=row.record_id,
         payload=row.payload,
         historical=row.world_version < current_version,
+        recorded_at=row.recorded_at,
     )
 
 
