@@ -12,7 +12,8 @@ from passage.application.errors import PassageError
 from passage.application.projects import ProjectService
 from passage.contracts.analysis import AnalysisBundle
 from passage.contracts.common import ErrorResponse
-from passage.contracts.evidence import Artifact, EvidenceReference, WholeArtifact
+from passage.contracts.evidence import Artifact, EvidenceReference, TextSpan, WholeArtifact
+from passage.contracts.geometry import ObservationProposal
 from passage.contracts.world import (
     CanonicalEntity,
     EntityAlias,
@@ -144,6 +145,21 @@ def test_project_scope_snapshot_and_preserved_evidence(sessions):
             )
         assert reused.value.status_code == 409
 
+        revised, next_event = advance(written, "additional")
+        overwritten = revised.model_copy(update={"evidence": []})
+        with pytest.raises(PassageError, match="evidence missing"):
+            store.commit_snapshot(overwritten, next_event, 1)
+        mismatched = evidence.model_copy(update={"locator": TextSpan(type="text_span", start=0, end=1)})
+        proposal = ObservationProposal(
+            project_id=project_id, world_version=2, observation_id=uuid4(),
+            artifact_id=artifact.artifact_id, recorded_at=event.recorded_at, observed_at=event.effective_at,
+            entity_candidates=[], review_status="REJECTED", evidence=[mismatched],
+        )
+        revised.observations.append(proposal)
+        with pytest.raises(PassageError, match="disagrees"):
+            store.commit_snapshot(revised, next_event, 1)
+        assert store.get_project(project_id).world_version == 1
+
 
 def test_conflicting_aliases_do_not_publish(sessions):
     project = create_project(sessions)
@@ -264,3 +280,20 @@ def test_final_expired_lease_does_not_retry_indefinitely(sessions):
         assert failed.status == "FAILED_FINAL"
         assert failed.error.code == "UNAVAILABLE"
         assert failed.attempt_count == 3
+
+
+def test_publish_requires_evidence_for_each_alias(sessions):
+    project = create_project(sessions)
+    with sessions.begin() as session:
+        store = PlatformStore(session)
+        candidate, event = advance(store.snapshot(project.project_id), "missing-alias-evidence")
+        candidate.entities.append(CanonicalEntity(
+            project_id=project.project_id, world_version=candidate.world_version,
+            entity_id=uuid4(), type="ASSET", canonical_tag="UPS-ALIAS-TEST",
+            display_name="Fixture UPS", lifecycle_status="ACTIVE",
+            aliases=[EntityAlias(external_system="IFC", external_id="fixture-id",
+                                 evidence_id=uuid4(), resolution_status="EXACT_MATCH")],
+        ))
+        with pytest.raises(PassageError, match="evidence missing"):
+            store.commit_snapshot(candidate, event, 0)
+        assert store.get_project(project.project_id).world_version == 0

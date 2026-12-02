@@ -1,11 +1,13 @@
 """Structured candidate extraction for sources that need human review."""
 
 from dataclasses import dataclass
-from typing import Generic, Protocol, TypeVar
+from typing import Generic, Literal, Protocol, TypeVar
 
 from pydantic import BaseModel
 
 T = TypeVar("T", bound=BaseModel)
+ProviderFailure = Literal["INVALID_RESPONSE", "UNAVAILABLE"]
+ProviderStatus = Literal["CANDIDATE", "NO_CANDIDATE"] | ProviderFailure
 
 
 @dataclass(frozen=True)
@@ -22,6 +24,7 @@ class ProviderUsage:
 class StructuredExtraction(Generic[T]):
     candidate: T | None
     usage: ProviderUsage
+    failure: ProviderFailure | None = None
 
 
 class StructuredExtractionProvider(Protocol):

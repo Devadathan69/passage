@@ -60,6 +60,7 @@ class ProjectService:
     ) -> None:
         with self.sessions.begin() as session:
             store = PlatformStore(session)
+            store.get_project(project_id, lock=True)
             store.ensure_access(project_id, principal, owner=True)
             store.grant_access(project_id, member, role)
             store.audit(project_id, "MEMBERSHIP_UPDATED", principal=principal,

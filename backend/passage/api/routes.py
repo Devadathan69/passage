@@ -50,7 +50,10 @@ class Membership(Versioned):
     role: Literal["owner", "editor", "viewer"]
 
 
-@router.post("/projects/{project_id}/members", status_code=204, tags=["projects"])
+@router.post(
+    "/projects/{project_id}/members", status_code=204, tags=["projects"],
+    responses={404: {"model": ErrorResponse}, 409: {"model": ErrorResponse}, 503: {"model": ErrorResponse}},
+)
 def grant_access(
     project_id: UUID, membership: Membership, projects: Projects, principal: Principal,
 ) -> Response:

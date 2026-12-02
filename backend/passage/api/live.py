@@ -14,13 +14,20 @@ from passage.application.commands import (
     AnalysisCommand,
     CaptureCommand,
     ImportCommand,
+    MatchCorrectionCommand,
     MatchReviewRecord,
     ScenarioCommand,
     ScenarioRunCommand,
     UpdateEventCommand,
 )
 from passage.application.errors import PassageError
-from passage.application.queries import evidence_for, missing, projected_snapshot, proof_for
+from passage.application.queries import (
+    evidence_for,
+    missing,
+    observation_for,
+    projected_snapshot,
+    proof_for,
+)
 from passage.application.workflow import Workflow, invalid, safe_validation
 from passage.contracts.analysis import (
     AnalysisBundle,
@@ -210,13 +217,19 @@ def submit_observation(project_id: UUID, command: CaptureCommand, live: Live,
 def get_observation(project_id: UUID, observation_id: UUID, live: Live,
                     principal: Principal) -> ObservationProposal:
     with live.project(project_id, principal) as store:
-        return ObservationProposal.model_validate(store.record(project_id, "observation", observation_id).payload)
+        return observation_for(store, project_id, observation_id)
 
 
 @router.get("/projects/{project_id}/matches/{match_id}", tags=["review"])
 def get_match(project_id: UUID, match_id: UUID, live: Live, principal: Principal) -> MatchReviewRecord:
     with live.project(project_id, principal) as store:
         return MatchReviewRecord.model_validate(store.record(project_id, "match", match_id).payload)
+
+
+@router.post("/projects/{project_id}/matches/{match_id}/corrections", status_code=202, tags=["review"])
+def correct_match(project_id: UUID, match_id: UUID, command: MatchCorrectionCommand, live: Live,
+                  principal: Principal) -> JobStatus:
+    return live.correct_match(project_id, principal, match_id, command)
 
 
 @router.post("/projects/{project_id}/reviews", status_code=201, tags=["review"])

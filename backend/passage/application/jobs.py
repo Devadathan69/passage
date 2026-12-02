@@ -12,11 +12,15 @@ from sqlalchemy.exc import DBAPIError, TimeoutError
 
 from passage.contracts.analysis import (
     AnalysisBundle,
+    DependencyDiscoveryInput,
+    DependencyProof,
+    ImpactAnalysisInput,
     RecoveryInput,
     RecoveryResult,
     RecoveryScenario,
 )
 from passage.contracts.evidence import Artifact, EvidenceReference, WholeArtifact
+from passage.contracts.geometry import ObservationProposal
 from passage.contracts.snapshot import AnalysisScope, ProjectSnapshot
 from passage.contracts.world import ProjectEvent
 from passage.persistence.platform import JobClaim, PlatformStore
@@ -24,6 +28,7 @@ from passage.providers.gemini import configured_provider
 
 from .commands import (
     AnalysisCommand,
+    CaptureCommand,
     CaptureProfile,
     ImportCommand,
     MatchReviewRecord,
@@ -32,7 +37,7 @@ from .commands import (
 )
 from .errors import PassageError, unavailable
 from .inputs import ImportReviewRequired, apply_import, read_artifact, rebind_baseline
-from .queries import save_bundle
+from .queries import proof_basis, save_bundle
 from .workflow import Workflow, advance, check_version, invalid, safe_validation, with_event
 
 logger = logging.getLogger("passage.worker")
@@ -45,18 +50,89 @@ class Prepared:
     event: ProjectEvent | None = None
     artifacts: list[Artifact] = field(default_factory=list)
     capture: CaptureProfile | None = None
+    observation: ObservationProposal | None = None
+    corrected_match: tuple[UUID, UUID] | None = None
     scenario_id: UUID | None = None
     recovery: RecoveryResult | None = None
 
 
-def run_bundle(snapshot: ProjectSnapshot, command: AnalysisCommand | None = None) -> AnalysisBundle:
+def run_bundle(
+    workflow: Workflow, snapshot: ProjectSnapshot, command: AnalysisCommand | None = None,
+) -> AnalysisBundle:
     from passage.intelligence.pipeline import run_analysis
+    from passage.intelligence.proofs import discover_dependencies
+    from passage.intelligence.temporal import analyze_impact
 
-    return run_analysis(snapshot, AnalysisScope(
+    scope = AnalysisScope(
         project_id=snapshot.project_id, world_version=snapshot.world_version,
         effective_at=(command.effective_at if command else None) or snapshot.effective_at,
         entity_ids=command.entity_ids if command else [],
-    ))
+    )
+    bundle = run_analysis(snapshot, scope)
+    discovery = bundle.discovery
+    review_events = [
+        event for event in snapshot.events
+        if event.kind == "REVIEW_DECIDED" and event.payload.get("target_type") == "DEPENDENCY"
+    ]
+    if not review_events:
+        return bundle
+    with workflow.sessions() as session:
+        store = PlatformStore(session)
+        effective = snapshot.model_copy(update={"effective_at": scope.effective_at})
+        full = discover_dependencies(DependencyDiscoveryInput(
+            project_id=snapshot.project_id, world_version=snapshot.world_version, snapshot=effective,
+        )) if scope.entity_ids else discovery
+        decisions = {}
+        legacy = {}
+        for event in review_events:
+            target_id = UUID(event.payload["target_id"])
+            receipt = store.maybe_record(snapshot.project_id, "proof_review", target_id)
+            if receipt and receipt.payload.get("basis_id") is None:
+                original = store.record(snapshot.project_id, "proof", target_id)
+                parent = store.snapshot(snapshot.project_id, original.world_version)
+                legacy[proof_basis(parent, DependencyProof.model_validate(original.payload))] = event.payload["decision"]
+        for proof in full.proofs:
+            basis = proof_basis(effective, proof)
+            review = store.maybe_record(snapshot.project_id, "proof_basis_review", basis)
+            if review and review.world_version <= snapshot.world_version:
+                decisions[proof.proof_id] = review.payload["decision"]
+            elif basis in legacy:
+                decisions[proof.proof_id] = legacy[basis]
+    if not decisions:
+        return bundle
+
+    rejected = {proof_id for proof_id, decision in decisions.items() if decision == "REJECTED"}
+    proofs = [
+        proof.model_copy(update={
+            "review_status": decisions[proof.proof_id],
+            "status": "REJECTED" if proof.proof_id in rejected else proof.status,
+        }) if proof.proof_id in decisions else proof
+        for proof in discovery.proofs
+    ]
+    relationships = [
+        edge.model_copy(update={"review_status": "APPROVED"}) if edge.proof_id in decisions else edge
+        for edge in discovery.proposed_relationships if edge.proof_id not in rejected
+    ]
+    impact = bundle.impact
+    limitations = bundle.limitations
+    if rejected:
+        impact = analyze_impact(ImpactAnalysisInput(
+            project_id=snapshot.project_id, world_version=snapshot.world_version, snapshot=effective,
+            proposed_relationships=[edge for edge in full.proposed_relationships if edge.proof_id not in rejected],
+        ))
+        # Keep the modeled physical findings. A rejected precedence rule cannot clear the route.
+        note = "Rejected dependency proposals were excluded from scheduling. Modeled access findings still apply."
+        previous_limits = {*bundle.impact.limitations, *bundle.impact.unresolved_constraints}
+        limitations = [item for item in limitations if item not in previous_limits]
+        limitations.extend([*impact.unresolved_constraints, *impact.limitations, note])
+    return bundle.model_copy(update={
+        "discovery": discovery.model_copy(update={"proofs": proofs, "proposed_relationships": relationships}),
+        "impact": impact,
+        "limitations": limitations,
+        "summary": (
+            f"{len(relationships)} proposed dependencies, {len(bundle.findings)} findings. Schedule: {impact.status}."
+        ),
+    })
 
 
 def read_import_inputs(
@@ -72,7 +148,12 @@ def read_import_inputs(
         baseline_id = command.options.get("baseline_artifact_id")
         if baseline_id is None:
             return snapshot, artifacts
-        if current.world_version != 0:
+        correcting_empty_baseline = (
+            claim.payload.get("corrects_match_id") and not snapshot.entities and not snapshot.geometry
+            and all(event.kind == "REVIEW_DECIDED" and event.payload.get("target_type") == "MATCH"
+                    for event in snapshot.events)
+        )
+        if current.world_version != 0 and not correcting_empty_baseline:
             raise invalid("A baseline can be imported only into an empty project.", project)
         bindings = command.options.get("artifact_bindings", {})
         if not isinstance(bindings, dict):
@@ -86,7 +167,12 @@ def read_import_inputs(
     if baseline.kind != "DOCUMENT" or baseline.mime_type != "application/json":
         raise invalid("The baseline input must be a JSON snapshot artifact.", project)
     template = ProjectSnapshot.model_validate_json(read_artifact(workflow.storage, baseline))
-    snapshot = rebind_baseline(template, snapshot.project, registered)
+    parent = snapshot
+    snapshot = rebind_baseline(template, parent.project, registered)
+    snapshot.events = parent.events
+    snapshot.version = parent.version
+    snapshot.artifacts = list({item.artifact_id: item for item in [*parent.artifacts, *snapshot.artifacts]}.values())
+    snapshot.evidence = [*parent.evidence, *snapshot.evidence]
     snapshot.artifacts.append(baseline)
     snapshot.evidence.append(EvidenceReference(
         project_id=project, world_version=snapshot.world_version,
@@ -104,24 +190,9 @@ def prepare_import(workflow: Workflow, claim: JobClaim, command: ImportCommand) 
     options.pop("artifact_bindings", None)
     profile_data = options.pop("capture_profile", None)
     profile = CaptureProfile.model_validate(profile_data) if profile_data is not None else None
-    if "entity_bindings" in options:
-        aliases = {
-            alias.external_id: str(entity.entity_id)
-            for entity in snapshot.entities for alias in entity.aliases
-            if alias.external_system.casefold() == "ifc" and alias.resolution_status in {
-                "EXACT_MATCH", "HUMAN_REVIEWED",
-            }
-        }
-        if isinstance(options["entity_bindings"], dict):
-            options["entity_bindings"] = aliases | options["entity_bindings"]
-    else:
-        options["entity_bindings"] = {
-            alias.external_id: str(entity.entity_id)
-            for entity in snapshot.entities for alias in entity.aliases
-            if alias.external_system.casefold() == "ifc" and alias.resolution_status in {
-                "EXACT_MATCH", "HUMAN_REVIEWED",
-            }
-        }
+    correction = None
+    if match_id := claim.payload.get("corrects_match_id"):
+        correction = (UUID(match_id), UUID(claim.payload["corrected_artifact_id"]))
     if profile and profile.obstacle_marker and profile.obstacle_marker.entity_id not in {
         entity.entity_id for entity in snapshot.entities
     }:
@@ -151,22 +222,39 @@ def prepare_import(workflow: Workflow, claim: JobClaim, command: ImportCommand) 
         snapshot = result.snapshot
         generated.extend(result.artifacts)
     deliveries = [item for item in snapshot.deliveries if item.event_id not in initial_arrivals]
+    payload = {"artifact_ids": [str(item.artifact_id) for item in artifacts],
+               "delivery_ids": [str(item.event_id) for item in deliveries]}
+    if correction:
+        artifact = next(item for item in artifacts if item.artifact_id == correction[1])
+        if artifact.artifact_id not in {item.artifact_id for item in snapshot.artifacts}:
+            snapshot.artifacts.append(artifact)
+        snapshot.evidence.append(EvidenceReference(
+            project_id=snapshot.project_id, world_version=snapshot.world_version,
+            evidence_id=uuid5(claim.status.job_id, "corrected-match-source"),
+            artifact_id=artifact.artifact_id, source_kind="match_correction",
+            locator=WholeArtifact(), source_version=artifact.revision,
+        ))
+        payload |= {"corrects_match_id": str(correction[0]), "corrected_artifact_id": str(correction[1])}
     evidence = [item.evidence_id for item in snapshot.evidence if item.evidence_id not in initial_evidence]
     if deliveries:
         snapshot.effective_at = max(snapshot.effective_at, *(item.recorded_at for item in deliveries))
     snapshot, event = with_event(
-        snapshot, kind="ETA_REVISED" if deliveries and command.expected_world_version else "IMPORT_COMPLETED",
+        snapshot, kind="MATCH_CORRECTED" if correction else (
+            "ETA_REVISED" if deliveries and command.expected_world_version else "IMPORT_COMPLETED"
+        ),
         key="import:" + str(claim.status.job_id), evidence_ids=evidence,
         source="Registered project artifacts",
-        payload={"artifact_ids": [str(item.artifact_id) for item in artifacts],
-                 "delivery_ids": [str(item.event_id) for item in deliveries]},
+        payload=payload,
     )
     return Prepared(
-        analysis=run_bundle(snapshot), snapshot=snapshot, event=event, artifacts=generated, capture=profile,
+        analysis=run_bundle(workflow, snapshot), snapshot=snapshot, event=event, artifacts=generated,
+        capture=profile, corrected_match=correction,
     )
 
 
-def prepare_event(snapshot: ProjectSnapshot, claim: JobClaim, command: UpdateEventCommand) -> Prepared:
+def prepare_event(
+    workflow: Workflow, snapshot: ProjectSnapshot, claim: JobClaim, command: UpdateEventCommand,
+) -> Prepared:
     from passage.intelligence.temporal import changed_snapshot
 
     branch = changed_snapshot(snapshot, [command.change])
@@ -182,19 +270,38 @@ def prepare_event(snapshot: ProjectSnapshot, claim: JobClaim, command: UpdateEve
             })
             for event in updates
         ]
+    elif command.change.kind == "RESCHEDULE_ACTIVITY":
+        def stamp(record):
+            return record.model_copy(update={
+                "world_version": target.world_version,
+                "evidence_ids": list(dict.fromkeys([*record.evidence_ids, *command.change.evidence_ids])),
+            })
+
+        target.activities = [
+            stamp(item) if item.activity_id == command.change.entity_id else item
+            for item in target.activities
+        ]
+        target.planned_site_changes = [
+            stamp(item) if item.activity_id == command.change.entity_id else item
+            for item in target.planned_site_changes
+        ]
     target, event = with_event(
         target, kind=command.change.kind, key="update:" + str(claim.status.job_id),
         evidence_ids=command.change.evidence_ids, payload=command.change.model_dump(mode="json"),
         source="Authenticated project change",
     )
-    return Prepared(analysis=run_bundle(target), snapshot=target, event=event)
+    return Prepared(analysis=run_bundle(workflow, target), snapshot=target, event=event)
 
 
 def prepare_job(workflow: Workflow, claim: JobClaim) -> Prepared:
     job, data = claim.status, claim.payload.copy()
     data.pop("actor", None)
     if job.operation == "IMPORT":
+        data.pop("corrects_match_id", None)
+        data.pop("corrected_artifact_id", None)
         return prepare_import(workflow, claim, ImportCommand.model_validate(data))
+    if job.operation == "CAPTURE":
+        return Prepared(observation=workflow.prepare_capture(job.project_id, CaptureCommand.model_validate(data)))
     with workflow.sessions() as session:
         store = PlatformStore(session)
         snapshot = store.snapshot(job.project_id, job.world_version)
@@ -204,9 +311,9 @@ def prepare_job(workflow: Workflow, claim: JobClaim) -> Prepared:
             scenarios = load_scenarios(store, job.project_id, scenario_id, command)
     if job.operation == "ANALYSIS":
         data.setdefault("expected_world_version", job.world_version)
-        return Prepared(analysis=run_bundle(snapshot, AnalysisCommand.model_validate(data)))
+        return Prepared(analysis=run_bundle(workflow, snapshot, AnalysisCommand.model_validate(data)))
     if job.operation == "UPDATE":
-        return prepare_event(snapshot, claim, UpdateEventCommand.model_validate(data))
+        return prepare_event(workflow, snapshot, claim, UpdateEventCommand.model_validate(data))
     if job.operation == "SCENARIO":
         return Prepared(
             scenario_id=scenario_id,
@@ -247,6 +354,7 @@ def publish(workflow: Workflow, claim: JobClaim, prepared: Prepared, started: fl
     job = claim.status
     with workflow.sessions.begin() as session:
         store = PlatformStore(session)
+        store.get_project(job.project_id, lock=True)
         store.assert_lease(job.job_id, claim.token)
         if prepared.snapshot is not None and prepared.event is not None:
             for artifact in prepared.artifacts:
@@ -257,7 +365,22 @@ def publish(workflow: Workflow, claim: JobClaim, prepared: Prepared, started: fl
                     job.project_id, prepared.snapshot.world_version, "capture_profile", job.project_id,
                     prepared.capture.model_dump(mode="json"), replace=True,
                 )
+            if prepared.corrected_match:
+                match_id, artifact_id = prepared.corrected_match
+                record = store.record(job.project_id, "match", match_id)
+                review = MatchReviewRecord.model_validate(record.payload).model_copy(update={
+                    "corrected_artifact_id": artifact_id, "replacement_job_id": job.job_id,
+                })
+                store.put_record(
+                    job.project_id, prepared.snapshot.world_version, "match", match_id,
+                    review.model_dump(mode="json"), replace=True,
+                )
         result_id = None
+        waiting = False
+        if prepared.observation:
+            observation = workflow.persist_capture(store, prepared.observation, claim.payload.get("actor"))
+            result_id = observation.observation_id
+            waiting = observation.review_status == "REVIEW_REQUIRED"
         if prepared.analysis:
             save_bundle(store, prepared.analysis)
             result_id = prepared.analysis.run_id
@@ -265,9 +388,10 @@ def publish(workflow: Workflow, claim: JobClaim, prepared: Prepared, started: fl
             result_id = job.job_id
             store.put_record(job.project_id, job.world_version, "scenario_result", result_id,
                              prepared.recovery.model_dump(mode="json"))
-        store.finish(job.job_id, claim.token, result_id=result_id)
+        store.finish(job.job_id, claim.token, result_id=result_id, waiting_for_review=waiting)
         store.audit(
-            job.project_id, job.operation + "_SUCCEEDED", principal=claim.payload.get("actor"),
+            job.project_id, job.operation + ("_WAITING_FOR_REVIEW" if waiting else "_SUCCEEDED"),
+            principal=claim.payload.get("actor"),
             world_version=prepared.snapshot.world_version if prepared.snapshot else job.world_version,
             job_id=job.job_id, duration_ms=(perf_counter() - started) * 1000,
         )
@@ -291,9 +415,13 @@ def record_failure(workflow: Workflow, claim: JobClaim, error: PassageError, sta
             )
             store.put_record(job.project_id, job.world_version, "match", job.job_id, report.model_dump(mode="json"))
             store.finish(job.job_id, claim.token, result_id=job.job_id, waiting_for_review=True)
-            if error.provider_usage:
+            provider_status = getattr(error, "provider_status", None)
+            if error.provider_usage or provider_status:
+                usage = asdict(error.provider_usage) if error.provider_usage else {}
+                if provider_status:
+                    usage["status"] = provider_status
                 store.audit(job.project_id, "MODEL_EXTRACTION", world_version=job.world_version,
-                            job_id=job.job_id, details=asdict(error.provider_usage))
+                            job_id=job.job_id, details=usage)
             status = "WAITING_FOR_REVIEW"
         else:
             store.fail(job.job_id, claim.token, error.response, retryable=error.status_code >= 500)
