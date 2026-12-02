@@ -35,9 +35,10 @@ def test_project_membership_scopes_metadata_and_changes(tmp_path):
     if not url:
         pytest.skip("Set PASSAGE_TEST_DATABASE_URL to a disposable PostgreSQL database.")
     owner, visitor = uuid4().hex, uuid4().hex
+    owner_name, visitor_name = f"owner-{uuid4().hex}", f"visitor-{uuid4().hex}"
     settings = Settings(
         database_url=url, artifact_root=tmp_path, app_secret="",
-        principal_tokens={"owner": owner, "visitor": visitor}, allow_local_project_access=False,
+        principal_tokens={owner_name: owner, visitor_name: visitor}, allow_local_project_access=False,
     )
     owner_auth, visitor_auth = {"Authorization": f"Bearer {owner}"}, {"Authorization": f"Bearer {visitor}"}
     with TestClient(create_app(settings)) as client:
@@ -49,10 +50,10 @@ def test_project_membership_scopes_metadata_and_changes(tmp_path):
         assert client.get(path, headers=visitor_auth).status_code == 404
         assert client.get(root, headers=visitor_auth).json()["projects"] == []
         members = f"{path}/members"
-        assert client.post(members, json={"principal": "visitor", "role": "viewer"},
+        assert client.post(members, json={"principal": visitor_name, "role": "viewer"},
                            headers=owner_auth).status_code == 204
         assert client.get(path, headers=visitor_auth).status_code == 200
-        assert client.post(members, json={"principal": "visitor", "role": "owner"},
+        assert client.post(members, json={"principal": visitor_name, "role": "owner"},
                            headers=visitor_auth).status_code == 403
-        assert client.post(members, json={"principal": "owner", "role": "viewer"},
+        assert client.post(members, json={"principal": owner_name, "role": "viewer"},
                            headers=owner_auth).status_code == 409
