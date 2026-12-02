@@ -14,14 +14,11 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from passage.application.access import require_project_access, unauthorized
 from passage.application.errors import PassageError, unavailable
 from passage.application.projects import ProjectService
+from passage.application.workflow import Workflow
 from passage.contracts.mcp import ProjectLookupResult
 from passage.settings import Settings
 
-from .groups import (
-    register_reasoning_tools,
-    register_recovery_and_evidence_tools,
-    register_twin_tools,
-)
+from .groups import register_tools
 
 mcp_principal: ContextVar[str | None] = ContextVar("mcp_principal")
 
@@ -36,7 +33,7 @@ def authorized_principal() -> str | None:
 def create_server(projects: ProjectService, settings: Settings) -> FastMCP:
     server = FastMCP(
         "PASSAGE",
-        instructions="get_project reads real project metadata. Other tools are planned.",
+        instructions="Read versioned PASSAGE records, evaluate modeled conditions and retrieve supporting evidence.",
         stateless_http=True,
         json_response=True,
         transport_security=TransportSecuritySettings(
@@ -46,11 +43,17 @@ def create_server(projects: ProjectService, settings: Settings) -> FastMCP:
         ),
     )
 
+    workflow = Workflow(projects.sessions, settings)
+
     @server.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
     def get_project(project_id: UUID) -> ProjectLookupResult:
         """Read persisted project metadata by its canonical project UUID."""
         try:
-            project = projects.get_project(project_id, authorized_principal())
+            principal = authorized_principal()
+            project = projects.get_project(project_id, principal)
+            with workflow.project(project_id, principal) as store:
+                store.audit(project_id, "MCP_GET_PROJECT", principal=principal,
+                            world_version=project.world_version)
         except PassageError as error:
             return ProjectLookupResult(
                 project_id=project_id, status="ERROR", error=error.response
@@ -66,9 +69,7 @@ def create_server(projects: ProjectService, settings: Settings) -> FastMCP:
             project=project,
         )
 
-    register_twin_tools(server)
-    register_reasoning_tools(server)
-    register_recovery_and_evidence_tools(server)
+    register_tools(server, workflow, authorized_principal)
     return server
 
 
