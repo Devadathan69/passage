@@ -458,3 +458,16 @@ def test_eta_requires_consistent_explicit_order_and_line(atlas, tmp_path):
     item = register(LocalArtifactStore(tmp_path), atlas.project, "update.txt", content)
     with pytest.raises(ImportReviewRequired, match="consistent purchase line"):
         apply_import(atlas, item, content)
+
+
+@pytest.mark.parametrize("statement", [
+    "Original ETA for PO-042-L3 is 2026-12-08.",
+    "ETA for PO-042-L3 is 2026-12-08. This estimate was withdrawn.",
+    "ETA for PO-042-L3 is 2026-12-08. Correction: the equipment will arrive on 2026-12-19.",
+])
+def test_superseded_or_conflicting_claims_stay_in_review(atlas, tmp_path, statement):
+    content = statement.encode()
+    item = register(LocalArtifactStore(tmp_path), atlas.project, "update.txt", content)
+    with pytest.raises(ImportReviewRequired):
+        apply_import(atlas, item, content)
+    assert len(atlas.deliveries) == 1

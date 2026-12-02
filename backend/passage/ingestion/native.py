@@ -11,15 +11,20 @@ from passage.application.errors import unavailable
 PARSER_ENV = ("PATH", "PYTHONPATH", "SYSTEMROOT", "WINDIR", "LD_LIBRARY_PATH", "LANG", "LC_ALL")
 MAX_OUTPUT = 32 * 1024 * 1024
 TIMEOUT_SECONDS = 45
+PACKAGE_ROOT = Path(__file__).resolve().parents[2]
 DEPENDENCY_UNAVAILABLE = 69
 
 
 def run_parser(kind: str, directory: Path) -> None:
     environment = {key: os.environ[key] for key in PARSER_ENV if key in os.environ}
-    environment.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1")
+    environment.update(
+        OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1",
+        PYTHONPATH=str(PACKAGE_ROOT),
+    )
     try:
         subprocess.run(
             [sys.executable, "-m", "passage.ingestion.native", kind, str(directory)],
+            cwd=PACKAGE_ROOT,
             env=environment,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,

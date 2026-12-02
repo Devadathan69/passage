@@ -30,6 +30,7 @@ from passage.contracts.world import EntityAlias, Project
 from passage.ingestion.documents import (
     DATE,
     MAX_TEXT_LENGTH,
+    SUPERSEDED_ESTIMATE,
     TextSource,
     arrival_clause,
     email_source,
@@ -350,7 +351,7 @@ def _apply_ifc(
     bindings = {}
     for entity in active.values():
         for alias in entity.aliases:
-            if alias.external_system == "IFC" and alias.resolution_status in RESOLVED:
+            if alias.external_system.casefold() == "ifc" and alias.resolution_status in RESOLVED:
                 assigned = bindings.setdefault(alias.external_id, entity.entity_id)
                 if assigned != entity.entity_id:
                     raise ImportReviewRequired(
@@ -422,7 +423,7 @@ def _apply_ifc(
         entity = active[ref.locator.entity_id]
         guid = ref.locator.ifc_global_id
         if not any(
-            alias.external_system == "IFC"
+            alias.external_system.casefold() == "ifc"
             and alias.external_id == guid
             and alias.resolution_status in RESOLVED
             for alias in entity.aliases
@@ -542,17 +543,20 @@ def _apply_eta(
         sources = [TextSource(raw, WholeArtifact(), raw)]
 
     found = []
+    date_mentions = 0
+    superseded = any(SUPERSEDED_ESTIMATE.search(source.text) for source in sources)
     for source in sources:
         offset = 0
         for line in source.text.splitlines(keepends=True):
             for match in DATE.finditer(line):
+                date_mentions += 1
                 if clause := arrival_clause(match):
                     locator = source.locate(offset + match.start(), offset + match.end())
                     found.append(
                         (clause, match, _evidence(snapshot, artifact, "arrival_estimate", locator))
                     )
             offset += len(line)
-    if len(found) != 1:
+    if len(found) != 1 or date_mentions != 1 or superseded:
         candidate, source_evidence, usage, status = _suggest_arrival(
             snapshot, artifact, sources, provider
         )

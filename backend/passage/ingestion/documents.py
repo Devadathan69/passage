@@ -52,13 +52,20 @@ DATE = re.compile(
 )
 ARRIVAL_CLAUSE = re.compile(
     r"(?:"
-    r"(?:the\s+)?(?:(?:updated|initial|original|current)\s+)?"
-    r"(?:eta|(?:estimated|expected|revised|updated|initial|original)\s+arrival"
+    r"(?:the\s+)?(?:(?:updated|current)\s+)?"
+    r"(?:eta|(?:estimated|expected|revised|updated)\s+arrival"
     r"(?:\s+date)?|arrival\s+estimate)(?:\s+for\s+[^:;!?]{1,200})?\s*(?:is(?:\s+on)?|:|=)"
     r"|(?:PO|ASSET)-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*"
     r"(?:\s+for\s+equipment\s+ASSET-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?"
     r"\s+is\s+expected(?:\s+to\s+arrive)?\s+on"
     r")",
+    re.IGNORECASE,
+)
+
+
+SUPERSEDED_ESTIMATE = re.compile(
+    r"\b(?:withdrawn|superseded|cancel(?:l)?ed|no longer valid"
+    r"|(?:original|initial|previous|prior|former)\s+(?:eta|arrival|delivery))\b",
     re.IGNORECASE,
 )
 
