@@ -66,13 +66,25 @@ def parse_ifc(directory: Path) -> None:
     from passage.intelligence.bim import parse_ifc as convert
 
     input_path = directory / "request.json"
-    result = convert(IfcImportInput.model_validate_json(input_path.read_bytes()))
+    options = directory / "conversion.json"
+    allow_partial = options.is_file() and json.loads(options.read_bytes())["allow_partial"]
+    result = convert(
+        IfcImportInput.model_validate_json(input_path.read_bytes()), allow_partial=allow_partial,
+    )
     # Only evidence/manifest JSON and the generated GLB cross the process boundary.
     if result.meshes:
         (directory / "model.glb").write_bytes(glb_bytes(result.meshes))
     (directory / "result.json").write_text(
         result.model_dump_json(exclude={"meshes"}), encoding="utf-8"
     )
+
+
+def preflight_ifc(directory: Path) -> None:
+    from passage.intelligence.bim.discovery import inspect_ifc
+
+    request = json.loads((directory / "preflight.json").read_bytes())
+    result = inspect_ifc(directory / "source.ifc", **request)
+    (directory / "result.json").write_text(result.model_dump_json(), encoding="utf-8")
 
 
 def parse_pdf(directory: Path) -> None:
@@ -85,7 +97,7 @@ def parse_pdf(directory: Path) -> None:
 def main() -> None:
     kind, path = sys.argv[1:]
     cap_resources()
-    parser = {"ifc": parse_ifc, "pdf": parse_pdf}[kind]
+    parser = {"ifc": parse_ifc, "ifc_preflight": preflight_ifc, "pdf": parse_pdf}[kind]
     try:
         parser(Path(path))
     except ImportError:
