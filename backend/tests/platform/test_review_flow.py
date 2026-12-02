@@ -131,6 +131,11 @@ def test_dependency_review_follows_basis_and_reschedule_stamps_sources(atlas, de
         assert current.impact.status == "INFEASIBLE_IN_MODEL"
     else:
         assert reviewed.status == "REJECTED"
+        repeated = client.post(f"/api/v1/projects/{pid}/reviews", json={
+            "target_id": str(reviewed.proof_id), "target_type": "DEPENDENCY",
+            "decision": "APPROVED", "reason": "Synthetic repeated decision", "expected_version": 3,
+        })
+        assert repeated.status_code == 422, repeated.text
         assert current.discovery.proposed_relationships == []
         assert current.impact.status == "FEASIBLE_IN_MODEL"
         assert all(
@@ -201,6 +206,12 @@ def test_capture_job_and_rest_use_one_proposal_and_review_state(atlas):
     waiting = workflow.job(PRINCIPAL, queued.job_id, pid)
     assert waiting.status == "WAITING_FOR_REVIEW", waiting.error
     assert str(waiting.result_id) == proposal["observation_id"]
+    second = workflow.queue_capture(pid, PRINCIPAL, capture.model_copy(update={
+        "observed_at": observed_at + timedelta(seconds=1),
+    }))
+    assert run_one(workflow)
+    later = workflow.job(PRINCIPAL, second.job_id, pid)
+    assert later.status == "WAITING_FOR_REVIEW", later.error
     review(client, pid, waiting.result_id, "OBSERVATION", "APPROVED", 1)
     assert workflow.job(PRINCIPAL, queued.job_id, pid).status == "SUCCEEDED"
     assert client.get(f"{url}/{waiting.result_id}").json() == proposal | {"review_status": "APPROVED"}
@@ -208,6 +219,10 @@ def test_capture_job_and_rest_use_one_proposal_and_review_state(atlas):
         stored = store.record(pid, "observation", waiting.result_id)
         assert stored.payload == proposal
         assert store.snapshot(pid).observations[0].review_status == "APPROVED"
+    assert run_one(workflow)
+    review(client, pid, later.result_id, "OBSERVATION", "REJECTED", 2)
+    assert workflow.job(PRINCIPAL, second.job_id, pid).status == "FAILED_FINAL"
+    assert client.get(f"{url}/{later.result_id}").json()["review_status"] == "REJECTED"
     assert run_one(workflow)
 
 
