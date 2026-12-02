@@ -161,6 +161,8 @@ class Workflow:
         with self.project(project_id, principal, write=True) as store:
             project = store.get_project(project_id, lock=True)
             payload = command.model_dump(mode="json", exclude={"idempotency_key"})
+            if isinstance(command, ImportCommand) and not command.document_roles:
+                payload.pop("document_roles")
             payload["actor"] = principal
             key = f"{operation}:{client_key or uuid4()}"
             expected = command.expected_world_version
@@ -286,6 +288,10 @@ class Workflow:
                 expected_world_version=command.expected_version, options=previous.options,
                 artifact_ids=[corrected.artifact_id if item == original.artifact_id else item
                               for item in previous.artifact_ids],
+                document_roles={
+                    corrected.artifact_id if key == original.artifact_id else key: role
+                    for key, role in previous.document_roles.items()
+                },
             )
             payload = imported.model_dump(mode="json", exclude={"idempotency_key"}) | {
                 "actor": principal, "corrects_match_id": str(match_id),

@@ -7,7 +7,7 @@ import pytest
 from openpyxl import Workbook
 
 from passage.application.document_inputs import apply_document
-from passage.application.inputs import ImportReviewRequired, register_bytes
+from passage.application.inputs import ImportReviewRequired, apply_import, register_bytes
 from passage.contracts.common import Validity
 from passage.contracts.evidence import EntityLocator, EvidenceReference
 from passage.contracts.snapshot import ProjectSnapshot
@@ -369,3 +369,29 @@ def test_datasheet_model_conflict_cites_both_sources(snapshot, tmp_path):
         spec.artifact_id,
     }
     assert mismatch.value.candidate_entity_ids == (snapshot.entities[0].entity_id,)
+
+
+def test_eta_does_not_override_conflicting_ifc_tag(snapshot, tmp_path):
+    from passage.contracts.schedule import PurchaseOrderLine
+
+    other_id = uuid4()
+    scope = {"project_id": snapshot.project_id, "world_version": snapshot.world_version}
+    evidence_ids = [snapshot.evidence[0].evidence_id]
+    snapshot.entities.append(CanonicalEntity(
+        **scope, entity_id=other_id, canonical_tag="Other asset", display_name="Other asset",
+        lifecycle_status="ACTIVE", type="ASSET",
+    ))
+    snapshot.order_lines.append(PurchaseOrderLine(
+        **scope, order_line_id=uuid4(), order_reference="PO-99", line_reference="PO-99-L1",
+        equipment_id=other_id, supplier="Test supplier", quantity=1, evidence_ids=evidence_ids,
+    ))
+    storage = LocalArtifactStore(tmp_path)
+    content = b"Estimated arrival for PO-99-L1 UPS-001 is 2026-12-12T08:00:00+05:30.\n"
+    source = register_bytes(
+        storage, **scope, kind="DOCUMENT", filename="revision.txt",
+        content=content, synthetic=True,
+    )
+    with pytest.raises(ImportReviewRequired, match="consistent purchase line") as error:
+        apply_import(snapshot, source, content, role="ETA_UPDATE")
+    assert set(error.value.candidate_entity_ids) == {other_id, snapshot.entities[0].entity_id}
+    assert not snapshot.deliveries

@@ -15,14 +15,20 @@ class QueuedCommand(Versioned):
     idempotency_key: NonEmpty | None = Field(default=None, max_length=128)
 
 
+DocumentRole = Literal["PROCUREMENT", "SCHEDULE", "DATASHEET", "CONNECTIVITY", "ETA_UPDATE", "EVIDENCE"]
+
+
 class ImportCommand(QueuedCommand):
     artifact_ids: list[UUID] = Field(min_length=1, max_length=32)
     options: dict[str, JsonValue] = Field(default_factory=dict)
+    document_roles: dict[UUID, DocumentRole] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def distinct_artifacts(self) -> "ImportCommand":
         if len(set(self.artifact_ids)) != len(self.artifact_ids):
             raise ValueError("Import artifact IDs must be distinct")
+        if self.document_roles.keys() - set(self.artifact_ids):
+            raise ValueError("Document roles must refer to artifacts in this import")
         return self
 
 

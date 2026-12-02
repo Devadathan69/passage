@@ -15,6 +15,7 @@ from uuid import UUID, uuid4, uuid5
 
 from pydantic import Field
 
+from passage.application.commands import DocumentRole
 from passage.application.errors import PassageError, unavailable
 from passage.application.ifc_bootstrap import (
     IfcBindingReview,
@@ -45,6 +46,7 @@ from passage.ingestion.documents import (
     purchase_rows,
     read_arrival,
 )
+from passage.ingestion.identity import AssetReferences
 from passage.ingestion.native import run_parser
 from passage.providers import ProviderStatus, ProviderUsage, StructuredExtractionProvider
 from passage.storage.local import LocalArtifactStore
@@ -162,6 +164,7 @@ def apply_import(
     content: bytes,
     options: dict[str, Any] | None = None,
     *,
+    role: DocumentRole | None = None,
     storage: LocalArtifactStore | None = None,
     provider: StructuredExtractionProvider | None = None,
 ) -> ImportResult:
@@ -182,6 +185,8 @@ def apply_import(
     derived = ()
     try:
         if artifact.kind == "IFC":
+            if role is not None:
+                raise ValueError("IFC sources do not take a document role.")
             if storage is None:
                 raise unavailable()
             derived = (
@@ -189,6 +194,16 @@ def apply_import(
                     draft, artifact, content, IfcOptions.model_validate(options or {}), storage
                 ),
             )
+        elif role == "EVIDENCE":
+            _attach_evidence(draft, _evidence(draft, artifact, "registered_source", WholeArtifact()))
+        elif role in {"PROCUREMENT", "SCHEDULE", "DATASHEET", "CONNECTIVITY"}:
+            from passage.application.document_inputs import apply_document
+
+            apply_document(draft, artifact, content, role, sheet=TableOptions.model_validate(options or {}).sheet)
+        elif role == "ETA_UPDATE" and artifact.mime_type not in {
+            "message/rfc822", "application/pdf", "text/plain", "text/markdown",
+        }:
+            raise ValueError("ETA input requires an email, PDF or text.")
         elif artifact.mime_type in DOCUMENT_TYPES:
             _apply_rows(draft, artifact, content, TableOptions.model_validate(options or {}).sheet)
         elif artifact.mime_type in {
@@ -500,11 +515,12 @@ def _apply_rows(
         _attach_evidence(snapshot, locator)
 
 
-def _mentions(text: str, identifier: str) -> bool:
-    return (
-        re.search(rf"(?<![\w-]){re.escape(identifier)}(?![\w-]|\.[\w])", text, re.IGNORECASE)
-        is not None
-    )
+def _mentions(text: str, identifier: str, *, case_sensitive: bool = False) -> bool:
+    return re.search(
+        rf"(?<![\w-]){re.escape(identifier)}(?![\w-]|\.[\w])",
+        text,
+        flags=0 if case_sensitive else re.IGNORECASE,
+    ) is not None
 
 
 def _apply_eta(
@@ -564,10 +580,15 @@ def _apply_eta(
         line for line in snapshot.order_lines if _mentions(context, line.order_reference)
     ]
     known_asset_ids = _asset_keys(snapshot)
+    references = AssetReferences(snapshot)
     named_assets = {
-        asset_id
-        for asset_id, tags in known_asset_ids.items()
-        if any(_mentions(context, tag) for tag in tags)
+        asset_id for tag, asset_ids in references.tags.items()
+        if tag and _mentions(context, tag)
+        for asset_id in asset_ids
+    } | {
+        asset_id for guid, asset_ids in references.guids.items()
+        if _mentions(context, guid, case_sensitive=True)
+        for asset_id in asset_ids
     }
     options = (
         [
@@ -585,7 +606,7 @@ def _apply_eta(
     unfamiliar_tags = [
         tag
         for tag in re.findall(r"\bASSET-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*", context, re.IGNORECASE)
-        if not _match_assets(known_asset_ids, tag)
+        if not references.match(tag)
     ]
     named_order_ids = {
         _key(value)
