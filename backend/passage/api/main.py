@@ -25,6 +25,7 @@ from .limits import RequestRateLimit
 from .live import router as live_router
 from .routes import router
 from .session import router as session_router
+from .version_diff import router as version_diff_router
 
 logger = logging.getLogger("passage.api")
 
@@ -52,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(router)
     app.include_router(live_router)
     app.include_router(session_router)
+    app.include_router(version_diff_router)
 
     @app.middleware("http")
     async def trace(request: Request, call_next):

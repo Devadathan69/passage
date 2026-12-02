@@ -35,3 +35,17 @@ Use the documented headers or export a table using those names. For XLSX, supply
 With a floor and schedule imported, open **Planning context**. Select the activity, equipment envelope and floor, enter start and target in model metres and radians, and attach the verified planning evidence. Planned change inputs specify an activity, affected modeled solid and effective timestamp. The worker commits confirmed planning inputs, advances the world version and recomputes analysis. Engineering actions require qualified approval.
 
 **API.** Register the sources at `POST /api/v1/projects/{project_id}/artifacts` and preflight the IFC at `GET /api/v1/projects/{project_id}/artifacts/{artifact_id}/ifc-preflight`. Send selected artifact IDs, the expected world version, optional `options.storey_global_id`, and the `document_roles` map to `POST /api/v1/projects/{project_id}/imports`. The MCP `build_twin` tool accepts the same optional map. Find pending and completed jobs at `GET /api/v1/projects/{project_id}/jobs`.
+
+## Compare committed versions
+
+Open **Compare world versions** once the project has a saved world version. Changes link to evidence in the corresponding version. Candidate impacts follow only recorded, directed causal relationship types. Effects from geometry or observations without a typed link are absent from the path list. The worker still runs the full analysis on each new version.
+
+## Repeat the browser check
+
+In a disposable folder, download the pinned IFC and verify its SHA-256 as documented in [data provenance](data-provenance.md). Open the local stack in Chromium using Playwright CLI, then run the checked-in script from that disposable folder. It creates a synthetic project and writes an overview screenshot beside the IFC.
+
+```bash
+playwright-cli -s=passage-intake open http://127.0.0.1:3000
+playwright-cli -s=passage-intake run-code --filename=/path/to/passage/scripts/browser_onboarding.js
+playwright-cli -s=passage-intake close
+```
