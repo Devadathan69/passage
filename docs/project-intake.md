@@ -12,7 +12,7 @@ An IFC without verified collision coverage can still produce a 3D twin, semantic
 
 | Role | Format and required inputs |
 | --- | --- |
-| Schedule | CSV or XLSX. Require `activity_id,name,start`, plus `finish` or `duration_s`. Optional fields include `predecessors,asset_tag,ifc_global_id,fixed,milestone,lag_s,calendar,timezone`. Separate predecessors with semicolons. Only finish-to-start dependencies with nonnegative lag and the `continuous` calendar are supported. Use ISO timestamps with offsets, or an unambiguous local ISO timestamp in the project timezone. |
+| Schedule | CSV or XLSX. Require `activity_id,name,start`, plus `finish` or `duration_s`. Optional fields include `predecessors,asset_tag,ifc_global_id,fixed,milestone,lag_s,calendar,timezone`. Separate predecessors with semicolons. Only finish-to-start dependencies with nonnegative lag and the `CONTINUOUS_DAY` calendar are supported. Use ISO timestamps with offsets, or an unambiguous local ISO timestamp in the project timezone. |
 | Purchase order | CSV or XLSX. Require `order_reference,line_reference,asset_tag,supplier,quantity`. Additional named columns include `ifc_global_id,model,part_number,expected_date,destination,package_length,package_width,package_height,package_unit,voltage,voltage_unit`. An expected date remains an estimate. |
 | Equipment datasheet | UTF-8 text or PDF with selectable text and explicit labels. Use an exact `Asset tag:`, `IFC GlobalId:`, or unique `Purchase line:` and `Model:`. Supported labels include `Packaged dimensions (L x W x H): 2000 x 1200 x 2100 mm` and `Lateral clearance: 0.05 m`. A movement envelope needs stated clearance as well as packaged dimensions. A scanned PDF requires manual review. |
 | Connectivity | CSV or XLSX with `source_tag,target_tag` and exact asset references. The direction follows the row. A connection alone does not establish a scheduling prerequisite. |
@@ -35,3 +35,17 @@ Use the documented headers or export a table using those names. For XLSX, supply
 With a floor and schedule imported, open **Planning context**. Select the activity, equipment envelope and floor, enter start and target in model metres and radians, and attach the verified planning evidence. Planned change inputs specify an activity, affected modeled solid and effective timestamp. The worker commits confirmed planning inputs, advances the world version and recomputes analysis. Engineering actions require qualified approval.
 
 **API.** Register the sources at `POST /api/v1/projects/{project_id}/artifacts` and preflight the IFC at `GET /api/v1/projects/{project_id}/artifacts/{artifact_id}/ifc-preflight`. Send selected artifact IDs, the expected world version, optional `options.storey_global_id`, and the `document_roles` map to `POST /api/v1/projects/{project_id}/imports`. The MCP `build_twin` tool accepts the same optional map. Find pending and completed jobs at `GET /api/v1/projects/{project_id}/jobs`.
+
+## Compare committed versions
+
+Open **Compare world versions** once the project has a saved world version. Changes link to evidence in the corresponding version. Candidate impacts follow only recorded, directed causal relationship types. Effects from geometry or observations without a typed link are absent from the path list. The worker still runs the full analysis on each new version.
+
+## Repeat the browser check
+
+In a disposable folder, download the pinned IFC and verify its SHA-256 as documented in [data provenance](data-provenance.md). Open the local stack in Chromium using Playwright CLI, then run the checked-in script from that disposable folder. It creates a synthetic project and writes an overview screenshot beside the IFC.
+
+```bash
+playwright-cli -s=passage-intake open http://127.0.0.1:3000
+playwright-cli -s=passage-intake run-code --filename=/path/to/passage/scripts/browser_onboarding.js
+playwright-cli -s=passage-intake close
+```

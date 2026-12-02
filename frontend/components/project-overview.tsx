@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { CreateProject, ProjectIntake } from "@/components/project-intake";
 import { ProjectPlanning } from "@/components/project-planning";
+import { ProjectVersions } from "@/components/project-versions";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { WorkspaceState } from "@/components/workspace-state";
@@ -57,6 +58,7 @@ function ProjectMetadata({ id }: { id: string }) {
       </Card>
       <ProjectIntake key={"sources-" + id} project={id} version={data.world_version} />
       <ProjectPlanning key={"planning-" + id} project={id} version={data.world_version} />
+      <ProjectVersions key={`versions-${id}-${data.world_version}`} project={id} version={data.world_version} />
     </div>
   );
 }

@@ -1,0 +1,713 @@
+[
+  {
+    "case_id": "M01",
+    "kind": "move",
+    "input": {
+      "project_id": "2c95c45c-fcf3-5caa-8118-7f79bdb42f0a",
+      "world_version": 1,
+      "equipment": {
+        "project_id": "2c95c45c-fcf3-5caa-8118-7f79bdb42f0a",
+        "world_version": 1,
+        "entity_id": "9b350334-45a2-59c7-a570-fb6419efd2c9",
+        "envelope_version_id": "f343eeba-1da7-5222-8194-24bd90cdf023",
+        "length_m": 1.2,
+        "width_m": 0.7,
+        "height_m": 1.1,
+        "lateral_clearance_m": 0.05,
+        "evidence_ids": [
+          "859b7b06-5b1d-53c1-8ad9-723ba78443aa"
+        ]
+      },
+      "geometry": {
+        "project_id": "2c95c45c-fcf3-5caa-8118-7f79bdb42f0a",
+        "world_version": 1,
+        "model_id": "a29d4677-260b-5a78-bb27-8154d45772ab",
+        "geometry_version_id": "4acd71f0-930a-52f0-80db-4dbd80a7ee30",
+        "local_origin": [
+          0,
+          0,
+          0
+        ],
+        "coverage_complete": false,
+        "elements": [
+          {
+            "entity_id": "fe117264-c6f2-5670-ba1f-4d799be99fda",
+            "planning_role": "FLOOR",
+            "footprint": [
+              [
+                0,
+                0
+              ],
+              [
+                8,
+                0
+              ],
+              [
+                8,
+                6
+              ],
+              [
+                0,
+                6
+              ]
+            ],
+            "z_min": -0.15,
+            "z_max": 0,
+            "state": "PLANNED",
+            "evidence_ids": [
+              "4bc51e69-a0e9-51c3-894b-d465bb935a94"
+            ]
+          }
+        ]
+      },
+      "effective_at": "2026-12-01T08:00:00Z",
+      "start": {
+        "x_m": 1.5,
+        "y_m": 3,
+        "theta_rad": 0
+      },
+      "target": {
+        "x_m": 6.5,
+        "y_m": 3,
+        "theta_rad": 0
+      },
+      "traversable_floor": [
+        [
+          0,
+          0
+        ],
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          6
+        ],
+        [
+          0,
+          6
+        ]
+      ],
+      "vertical_limit_m": 2.8,
+      "uncertainty_margin_m": 0.05,
+      "resolution_m": 0.25,
+      "rotation_step_rad": 0.2617993877991494,
+      "time_limit_s": 10,
+      "evidence": [
+        {
+          "project_id": "2c95c45c-fcf3-5caa-8118-7f79bdb42f0a",
+          "world_version": 1,
+          "evidence_id": "859b7b06-5b1d-53c1-8ad9-723ba78443aa",
+          "artifact_id": "a42b3d43-ff73-58a2-8f94-17622ba71c0d",
+          "source_kind": "synthetic_blind_geometry",
+          "source_version": 1,
+          "locator": {
+            "type": "entity",
+            "entity_id": "9b350334-45a2-59c7-a570-fb6419efd2c9"
+          }
+        },
+        {
+          "project_id": "2c95c45c-fcf3-5caa-8118-7f79bdb42f0a",
+          "world_version": 1,
+          "evidence_id": "4bc51e69-a0e9-51c3-894b-d465bb935a94",
+          "artifact_id": "a42b3d43-ff73-58a2-8f94-17622ba71c0d",
+          "source_kind": "synthetic_blind_geometry",
+          "source_version": 1,
+          "locator": {
+            "type": "entity",
+            "entity_id": "fe117264-c6f2-5670-ba1f-4d799be99fda"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "M02",
+    "kind": "move",
+    "input": {
+      "project_id": "e532f442-62f4-5ba7-b1b1-4ff4767b809d",
+      "world_version": 1,
+      "equipment": {
+        "project_id": "e532f442-62f4-5ba7-b1b1-4ff4767b809d",
+        "world_version": 1,
+        "entity_id": "64402aa5-2ddb-5599-aa22-d564dcde0494",
+        "envelope_version_id": "f8366d9d-4a7d-5c82-81e2-1bc42fbe33ac",
+        "length_m": 1.2,
+        "width_m": 0.7,
+        "height_m": 1.1,
+        "lateral_clearance_m": 0.05,
+        "evidence_ids": [
+          "c1e995a9-5841-5905-8bf6-0690d5f0d18a"
+        ]
+      },
+      "geometry": {
+        "project_id": "e532f442-62f4-5ba7-b1b1-4ff4767b809d",
+        "world_version": 1,
+        "model_id": "b8923eec-4d15-5050-b12a-5eb8d02bf5fd",
+        "geometry_version_id": "aa6fda20-2248-502c-ad7b-965615757220",
+        "local_origin": [
+          0,
+          0,
+          0
+        ],
+        "coverage_complete": true,
+        "elements": [
+          {
+            "entity_id": "f672ff09-bc28-5a13-8549-7b58430d65f8",
+            "planning_role": "FLOOR",
+            "footprint": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                5.4,
+                7.2
+              ],
+              [
+                2.2,
+                9.6
+              ],
+              [
+                -3.2,
+                2.4
+              ]
+            ],
+            "z_min": -0.15,
+            "z_max": 0,
+            "state": "PLANNED",
+            "evidence_ids": [
+              "a25b92d8-2496-533a-82dd-5313bf5ed696"
+            ]
+          },
+          {
+            "entity_id": "c6c08127-977d-5dd7-8f6d-390000fc262d",
+            "planning_role": "OBSTACLE",
+            "footprint": [
+              [
+                -0.84,
+                4.38
+              ],
+              [
+                0.96,
+                6.78
+              ],
+              [
+                0.56,
+                7.08
+              ],
+              [
+                -1.24,
+                4.68
+              ]
+            ],
+            "z_min": 0,
+            "z_max": 2.1,
+            "state": "PLANNED",
+            "evidence_ids": [
+              "338ebf1d-7488-517c-a0d2-8011c9414f6a"
+            ]
+          }
+        ]
+      },
+      "effective_at": "2026-12-01T08:00:00Z",
+      "start": {
+        "x_m": -0.4,
+        "y_m": 2.8,
+        "theta_rad": 0.9272952180016122
+      },
+      "target": {
+        "x_m": 2.6,
+        "y_m": 6.8,
+        "theta_rad": 0.9272952180016122
+      },
+      "traversable_floor": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          5.4,
+          7.2
+        ],
+        [
+          2.2,
+          9.6
+        ],
+        [
+          -3.2,
+          2.4
+        ]
+      ],
+      "vertical_limit_m": 2.8,
+      "uncertainty_margin_m": 0.05,
+      "resolution_m": 0.25,
+      "rotation_step_rad": 0.2617993877991494,
+      "time_limit_s": 10,
+      "evidence": [
+        {
+          "project_id": "e532f442-62f4-5ba7-b1b1-4ff4767b809d",
+          "world_version": 1,
+          "evidence_id": "c1e995a9-5841-5905-8bf6-0690d5f0d18a",
+          "artifact_id": "ef46ae81-8ad8-52dc-aa98-291564f6929f",
+          "source_kind": "synthetic_blind_geometry",
+          "source_version": 1,
+          "locator": {
+            "type": "entity",
+            "entity_id": "64402aa5-2ddb-5599-aa22-d564dcde0494"
+          }
+        },
+        {
+          "project_id": "e532f442-62f4-5ba7-b1b1-4ff4767b809d",
+          "world_version": 1,
+          "evidence_id": "a25b92d8-2496-533a-82dd-5313bf5ed696",
+          "artifact_id": "ef46ae81-8ad8-52dc-aa98-291564f6929f",
+          "source_kind": "synthetic_blind_geometry",
+          "source_version": 1,
+          "locator": {
+            "type": "entity",
+            "entity_id": "f672ff09-bc28-5a13-8549-7b58430d65f8"
+          }
+        },
+        {
+          "project_id": "e532f442-62f4-5ba7-b1b1-4ff4767b809d",
+          "world_version": 1,
+          "evidence_id": "338ebf1d-7488-517c-a0d2-8011c9414f6a",
+          "artifact_id": "ef46ae81-8ad8-52dc-aa98-291564f6929f",
+          "source_kind": "synthetic_blind_geometry",
+          "source_version": 1,
+          "locator": {
+            "type": "entity",
+            "entity_id": "c6c08127-977d-5dd7-8f6d-390000fc262d"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "M03",
+    "kind": "move",
+    "input": {
+      "project_id": "fcfda291-9d00-5b52-924c-e9752f7bb50e",
+      "world_version": 1,
+      "equipment": {
+        "project_id": "fcfda291-9d00-5b52-924c-e9752f7bb50e",
+        "world_version": 1,
+        "entity_id": "50587ada-f317-5511-869a-a8f863c74d7e",
+        "envelope_version_id": "1ebd6763-ce24-5639-acae-cb9208378991",
+        "length_m": 1.2,
+        "width_m": 0.7,
+        "height_m": 1.1,
+        "lateral_clearance_m": 0.05,
+        "evidence_ids": [
+          "9622fbea-9fde-5ed8-ac88-0973bf49f850"
+        ]
+      },
+      "geometry": {
+        "project_id": "fcfda291-9d00-5b52-924c-e9752f7bb50e",
+        "world_version": 1,
+        "model_id": "19b015fd-4f46-5c7c-8757-9a69c0f12d9d",
+        "geometry_version_id": "54ccea7d-2a0e-551b-968e-aee2e8f3bb78",
+        "local_origin": [
+          0,
+          0,
+          0
+        ],
+        "coverage_complete": true,
+        "elements": [
+          {
+            "entity_id": "17a8fc88-072a-5239-abb7-60c790874a44",
+            "planning_role": "FLOOR",
+            "footprint": [
+              [
+                0,
+                0
+              ],
+              [
+                8,
+                0
+              ],
+              [
+                8,
+                6
+              ],
+              [
+                0,
+                6
+              ]
+            ],
+            "z_min": -0.15,
+            "z_max": 0,
+            "state": "PLANNED",
+            "evidence_ids": [
+              "a0da6804-43fd-5f1d-9041-2df457758442"
+            ]
+          },
+          {
+            "entity_id": "519b2131-6ff5-57b1-85e8-526d54724d54",
+            "planning_role": "OBSTACLE",
+            "footprint": [
+              [
+                6.1,
+                1.7
+              ],
+              [
+                7.1,
+                1.7
+              ],
+              [
+                7.1,
+                3.4
+              ],
+              [
+                6.1,
+                3.4
+              ]
+            ],
+            "z_min": 0,
+            "z_max": 1.6,
+            "state": "PLANNED",
+            "evidence_ids": [
+              "e61646ed-a27c-5c9c-a36a-f5b335422bd3"
+            ]
+          }
+        ]
+      },
+      "effective_at": "2026-12-01T08:00:00Z",
+      "start": {
+        "x_m": 1.5,
+        "y_m": 2.5,
+        "theta_rad": 0
+      },
+      "target": {
+        "x_m": 6.5,
+        "y_m": 2.5,
+        "theta_rad": 0
+      },
+      "traversable_floor": [
+        [
+          0,
+          0
+        ],
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          6
+        ],
+        [
+          0,
+          6
+        ]
+      ],
+      "vertical_limit_m": 2.8,
+      "uncertainty_margin_m": 0.05,
+      "resolution_m": 0.25,
+      "rotation_step_rad": 0.2617993877991494,
+      "time_limit_s": 10,
+      "evidence": [
+        {
+          "project_id": "fcfda291-9d00-5b52-924c-e9752f7bb50e",
+          "world_version": 1,
+          "evidence_id": "9622fbea-9fde-5ed8-ac88-0973bf49f850",
+          "artifact_id": "42d15cad-79a6-5489-9efd-0736423efa85",
+          "source_kind": "synthetic_blind_geometry",
+          "source_version": 1,
+          "locator": {
+            "type": "entity",
+            "entity_id": "50587ada-f317-5511-869a-a8f863c74d7e"
+          }
+        },
+        {
+          "project_id": "fcfda291-9d00-5b52-924c-e9752f7bb50e",
+          "world_version": 1,
+          "evidence_id": "a0da6804-43fd-5f1d-9041-2df457758442",
+          "artifact_id": "42d15cad-79a6-5489-9efd-0736423efa85",
+          "source_kind": "synthetic_blind_geometry",
+          "source_version": 1,
+          "locator": {
+            "type": "entity",
+            "entity_id": "17a8fc88-072a-5239-abb7-60c790874a44"
+          }
+        },
+        {
+          "project_id": "fcfda291-9d00-5b52-924c-e9752f7bb50e",
+          "world_version": 1,
+          "evidence_id": "e61646ed-a27c-5c9c-a36a-f5b335422bd3",
+          "artifact_id": "42d15cad-79a6-5489-9efd-0736423efa85",
+          "source_kind": "synthetic_blind_geometry",
+          "source_version": 1,
+          "locator": {
+            "type": "entity",
+            "entity_id": "519b2131-6ff5-57b1-85e8-526d54724d54"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "M04",
+    "kind": "move",
+    "input": {
+      "project_id": "c3bc93ed-0c59-53a0-82cc-1507ff5839a9",
+      "world_version": 1,
+      "equipment": {
+        "project_id": "c3bc93ed-0c59-53a0-82cc-1507ff5839a9",
+        "world_version": 1,
+        "entity_id": "21027c68-b54b-50a0-a9e9-3d18f11d4ee4",
+        "envelope_version_id": "003cd3f6-c8f7-5b77-aacf-60821816baaf",
+        "length_m": 1.2,
+        "width_m": 0.7,
+        "height_m": 1.1,
+        "lateral_clearance_m": 0.05,
+        "evidence_ids": [
+          "f1663913-1b0a-59b9-a344-2a320708b6d2"
+        ]
+      },
+      "geometry": {
+        "project_id": "c3bc93ed-0c59-53a0-82cc-1507ff5839a9",
+        "world_version": 1,
+        "model_id": "9ed4d05d-a238-5cd1-95bf-5c5ed6937cbd",
+        "geometry_version_id": "41b9abed-c00b-5a09-bd1c-499a4bbb27ac",
+        "local_origin": [
+          0,
+          0,
+          0
+        ],
+        "coverage_complete": true,
+        "elements": [
+          {
+            "entity_id": "425788f9-679e-50da-b413-d149f6ed4106",
+            "planning_role": "FLOOR",
+            "footprint": [
+              [
+                0,
+                0
+              ],
+              [
+                7,
+                0
+              ],
+              [
+                7,
+                7
+              ],
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                3
+              ],
+              [
+                0,
+                3
+              ]
+            ],
+            "z_min": -0.15,
+            "z_max": 0,
+            "state": "PLANNED",
+            "evidence_ids": [
+              "eebdeaa6-0de3-58e6-b6f1-d06b75f2bd27"
+            ]
+          }
+        ]
+      },
+      "effective_at": "2026-12-01T08:00:00Z",
+      "start": {
+        "x_m": 1.5,
+        "y_m": 1.5,
+        "theta_rad": 0
+      },
+      "target": {
+        "x_m": 5.5,
+        "y_m": 5.5,
+        "theta_rad": 1.5707963267948966
+      },
+      "traversable_floor": [
+        [
+          0,
+          0
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          7,
+          7
+        ],
+        [
+          4,
+          7
+        ],
+        [
+          4,
+          3
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "vertical_limit_m": 2.8,
+      "uncertainty_margin_m": 0.05,
+      "resolution_m": 0.25,
+      "rotation_step_rad": 0.2617993877991494,
+      "time_limit_s": 10,
+      "evidence": [
+        {
+          "project_id": "c3bc93ed-0c59-53a0-82cc-1507ff5839a9",
+          "world_version": 1,
+          "evidence_id": "f1663913-1b0a-59b9-a344-2a320708b6d2",
+          "artifact_id": "a117a0fe-dd6e-5b72-bae3-fd939aa0f93e",
+          "source_kind": "synthetic_blind_geometry",
+          "source_version": 1,
+          "locator": {
+            "type": "entity",
+            "entity_id": "21027c68-b54b-50a0-a9e9-3d18f11d4ee4"
+          }
+        },
+        {
+          "project_id": "c3bc93ed-0c59-53a0-82cc-1507ff5839a9",
+          "world_version": 1,
+          "evidence_id": "eebdeaa6-0de3-58e6-b6f1-d06b75f2bd27",
+          "artifact_id": "a117a0fe-dd6e-5b72-bae3-fd939aa0f93e",
+          "source_kind": "synthetic_blind_geometry",
+          "source_version": 1,
+          "locator": {
+            "type": "entity",
+            "entity_id": "425788f9-679e-50da-b413-d149f6ed4106"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "M05",
+    "kind": "move",
+    "input": {
+      "project_id": "567bccfa-8a5a-5c0c-966b-7ce9f1c990fb",
+      "world_version": 1,
+      "equipment": {
+        "project_id": "567bccfa-8a5a-5c0c-966b-7ce9f1c990fb",
+        "world_version": 1,
+        "entity_id": "fe420f85-7d3e-5136-8f37-3404fac75a28",
+        "envelope_version_id": "d4016ab1-cbbf-5653-8fe3-45d617e41738",
+        "length_m": 1.2,
+        "width_m": 0.7,
+        "height_m": 2.4,
+        "lateral_clearance_m": 0.05,
+        "evidence_ids": [
+          "af5b3d6a-2f2b-5915-bbed-e59970856e86"
+        ]
+      },
+      "geometry": {
+        "project_id": "567bccfa-8a5a-5c0c-966b-7ce9f1c990fb",
+        "world_version": 1,
+        "model_id": "0ce97307-a9e8-591b-a63a-7f9049131cd7",
+        "geometry_version_id": "6fa176a8-bf18-528f-8501-72efcc4a2aaa",
+        "local_origin": [
+          0,
+          0,
+          0
+        ],
+        "coverage_complete": true,
+        "elements": [
+          {
+            "entity_id": "c3709f64-285c-556d-b996-208927b51248",
+            "planning_role": "FLOOR",
+            "footprint": [
+              [
+                0,
+                0
+              ],
+              [
+                8,
+                0
+              ],
+              [
+                8,
+                6
+              ],
+              [
+                0,
+                6
+              ]
+            ],
+            "z_min": -0.15,
+            "z_max": 0,
+            "state": "PLANNED",
+            "evidence_ids": [
+              "ca2cc9e2-9518-5a4c-a277-b251f41a445b"
+            ]
+          }
+        ]
+      },
+      "effective_at": "2026-12-01T08:00:00Z",
+      "start": {
+        "x_m": 1.5,
+        "y_m": 3,
+        "theta_rad": 0
+      },
+      "target": {
+        "x_m": 6.5,
+        "y_m": 3,
+        "theta_rad": 0
+      },
+      "traversable_floor": [
+        [
+          0,
+          0
+        ],
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          6
+        ],
+        [
+          0,
+          6
+        ]
+      ],
+      "vertical_limit_m": 2.05,
+      "uncertainty_margin_m": 0.05,
+      "resolution_m": 0.25,
+      "rotation_step_rad": 0.2617993877991494,
+      "time_limit_s": 10,
+      "evidence": [
+        {
+          "project_id": "567bccfa-8a5a-5c0c-966b-7ce9f1c990fb",
+          "world_version": 1,
+          "evidence_id": "af5b3d6a-2f2b-5915-bbed-e59970856e86",
+          "artifact_id": "c95f057e-0404-54e8-bddb-06ce9e45ec84",
+          "source_kind": "synthetic_blind_geometry",
+          "source_version": 1,
+          "locator": {
+            "type": "entity",
+            "entity_id": "fe420f85-7d3e-5136-8f37-3404fac75a28"
+          }
+        },
+        {
+          "project_id": "567bccfa-8a5a-5c0c-966b-7ce9f1c990fb",
+          "world_version": 1,
+          "evidence_id": "ca2cc9e2-9518-5a4c-a277-b251f41a445b",
+          "artifact_id": "c95f057e-0404-54e8-bddb-06ce9e45ec84",
+          "source_kind": "synthetic_blind_geometry",
+          "source_version": 1,
+          "locator": {
+            "type": "entity",
+            "entity_id": "c3709f64-285c-556d-b996-208927b51248"
+          }
+        }
+      ]
+    }
+  }
+]

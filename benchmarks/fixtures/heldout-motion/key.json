@@ -1,0 +1,20 @@
+{
+  "input_sha256": "38e54459abe3427bb3067d2f7960af6b80a6e9cad9ca0d79dbc89cdaa2c75b75",
+  "expected": {
+    "M01": {
+      "status": "INCONCLUSIVE"
+    },
+    "M02": {
+      "status": "FEASIBLE_IN_MODEL"
+    },
+    "M03": {
+      "status": "BLOCKED_IN_MODEL"
+    },
+    "M04": {
+      "status": "FEASIBLE_IN_MODEL"
+    },
+    "M05": {
+      "status": "BLOCKED_IN_MODEL"
+    }
+  }
+}
