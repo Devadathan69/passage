@@ -4,6 +4,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
+from passage.settings import Settings
+
 revision = "0002_platform"
 down_revision = "0001_projects"
 branch_labels = None
@@ -11,7 +13,7 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.create_table(
+    members = op.create_table(
         "project_members",
         sa.Column("project_id", sa.Uuid(), sa.ForeignKey("projects.id"), nullable=False),
         sa.Column("principal", sa.String(128), nullable=False),
@@ -19,6 +21,16 @@ def upgrade() -> None:
         sa.CheckConstraint("role IN ('viewer', 'editor', 'owner')", name="ck_project_members_role"),
         sa.PrimaryKeyConstraint("project_id", "principal"),
     )
+    settings = Settings()
+    owner = settings.legacy_project_owner or ("legacy" if settings.app_secret.get_secret_value() else "")
+    if owner:
+        projects = sa.table("projects", sa.column("id", sa.Uuid()))
+        op.execute(
+            members.insert().from_select(
+                ["project_id", "principal", "role"],
+                sa.select(projects.c.id, sa.literal(owner), sa.literal("owner")),
+            )
+        )
     op.create_index("ix_project_members_principal", "project_members", ["principal"])
     op.create_table(
         "world_snapshots",

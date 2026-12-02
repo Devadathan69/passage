@@ -264,3 +264,20 @@ def test_final_expired_lease_does_not_retry_indefinitely(sessions):
         assert failed.status == "FAILED_FINAL"
         assert failed.error.code == "UNAVAILABLE"
         assert failed.attempt_count == 3
+
+
+def test_publish_requires_evidence_for_each_alias(sessions):
+    project = create_project(sessions)
+    with sessions.begin() as session:
+        store = PlatformStore(session)
+        candidate, event = advance(store.snapshot(project.project_id), "missing-alias-evidence")
+        candidate.entities.append(CanonicalEntity(
+            project_id=project.project_id, world_version=candidate.world_version,
+            entity_id=uuid4(), type="ASSET", canonical_tag="UPS-ALIAS-TEST",
+            display_name="Fixture UPS", lifecycle_status="ACTIVE",
+            aliases=[EntityAlias(external_system="IFC", external_id="fixture-id",
+                                 evidence_id=uuid4(), resolution_status="EXACT_MATCH")],
+        ))
+        with pytest.raises(PassageError, match="evidence missing"):
+            store.commit_snapshot(candidate, event, 0)
+        assert store.get_project(project.project_id).world_version == 0
