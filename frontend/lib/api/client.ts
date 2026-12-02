@@ -31,8 +31,9 @@ export async function request<T>(
   schema: ZodType<T>,
   signal?: AbortSignal,
   init: RequestInit = {},
+  timeoutMs = 8_000,
 ): Promise<T> {
-  const timeout = AbortSignal.timeout(8_000);
+  const timeout = AbortSignal.timeout(timeoutMs);
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,

@@ -7,7 +7,7 @@ from pydantic import Field, JsonValue, model_validator
 
 from passage.contracts.analysis import PermittedChange, ScenarioChange
 from passage.contracts.common import NonEmpty, ReviewStatus, Timestamp, Versioned, WorldVersion
-from passage.contracts.geometry import CalibrationMarker, ObstacleMarker
+from passage.contracts.geometry import CalibrationMarker, MovementDefinition, ObstacleMarker
 
 
 class QueuedCommand(Versioned):
@@ -29,6 +29,33 @@ class ImportCommand(QueuedCommand):
             raise ValueError("Import artifact IDs must be distinct")
         if self.document_roles.keys() - set(self.artifact_ids):
             raise ValueError("Document roles must refer to artifacts in this import")
+        return self
+
+
+class SiteChangeInput(Versioned):
+    activity_id: UUID
+    effective_at: Timestamp
+    kind: Literal["ADD_PARTITION", "REMOVE_OBSTACLE", "INSTALL_EQUIPMENT"]
+    geometry_entity_ids: list[UUID] = Field(min_length=1, max_length=32)
+    evidence_ids: list[UUID] = Field(min_length=1, max_length=32)
+
+
+class PlanningContextCommand(QueuedCommand):
+    confirmed: Literal[True]
+    movement: MovementDefinition | None = None
+    site_changes: list[SiteChangeInput] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode="after")
+    def check_context(self) -> "PlanningContextCommand":
+        if not (self.movement or self.site_changes):
+            raise ValueError("Supply a movement or planned geometry change")
+        if self.movement and (
+            len(self.movement.evidence_ids) > 32
+            or self.movement.resolution_m < 0.01
+            or self.movement.rotation_step_rad < 0.01
+            or self.movement.time_limit_s > 10
+        ):
+            raise ValueError("The movement exceeds supported planning limits")
         return self
 
 
