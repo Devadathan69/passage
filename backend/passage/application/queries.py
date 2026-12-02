@@ -54,7 +54,7 @@ def proof_basis(snapshot: ProjectSnapshot, proof: DependencyProof) -> UUID:
     data = snapshot.model_dump(mode="json")
     proof_data = proof.model_dump(
         mode="json", exclude={
-            "proof_id", "run", "invalidation_keys", "review_status", "supersedes_proof_id",
+            "proof_id", "run", "invalidation_keys", "status", "review_status", "supersedes_proof_id",
         },
     )
     proof_data["evidence"].sort(key=lambda ref: ref["evidence_id"])

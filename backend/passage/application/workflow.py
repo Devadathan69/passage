@@ -316,7 +316,9 @@ class Workflow:
                 command.target_type
             ]
             record = store.record(project_id, source_kind, command.target_id)
-            if command.target_type != "MATCH":
+            if command.target_type == "DEPENDENCY" or (
+                command.target_type == "OBSERVATION" and command.decision == "APPROVED"
+            ):
                 check_version(project_id, record.world_version, command.expected_version)
             evidence_ids = []
             layer = "INFERRED"
