@@ -3,7 +3,10 @@ FROM python:3.11-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app/backend
 COPY requirements ./requirements
-ARG PASSAGE_BACKEND_LOCK=base.lock
+ARG PASSAGE_BACKEND_LOCK=intelligence.lock
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
 RUN python -m pip install --no-cache-dir --no-deps -r "requirements/${PASSAGE_BACKEND_LOCK}" \
     && python -m pip check
 RUN useradd --create-home --uid 10001 passage \

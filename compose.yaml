@@ -5,7 +5,7 @@ x-backend: &backend
   build:
     context: ./backend
     args:
-      PASSAGE_BACKEND_LOCK: ${PASSAGE_BACKEND_LOCK:-base.lock}
+      PASSAGE_BACKEND_LOCK: ${PASSAGE_BACKEND_LOCK:-intelligence.lock}
   environment:
     PASSAGE_DATABASE_URL: ${PASSAGE_COMPOSE_DATABASE_URL:-postgresql+psycopg://passage:passage-local@db:5432/passage}
     PASSAGE_APP_SECRET: ${PASSAGE_APP_SECRET:-}
