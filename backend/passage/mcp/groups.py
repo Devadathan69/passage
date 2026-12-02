@@ -4,7 +4,7 @@ import json
 import logging
 from collections.abc import Callable
 from time import perf_counter
-from typing import TypeVar
+from typing import Literal, TypeVar
 from uuid import UUID, uuid5
 
 from mcp.server.fastmcp import FastMCP
@@ -57,6 +57,7 @@ from passage.contracts.mcp import (
     RootCauseTrace,
     ScenarioEvaluation,
     SimulateChangeRequest,
+    SnapshotToolInput,
     TraceRootCauseRequest,
     UpdateObservationRequest,
 )
@@ -68,6 +69,11 @@ logger = logging.getLogger("passage.mcp")
 T = TypeVar("T")
 READ = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 COMPUTE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
+
+
+class InvestigationResultsRequest(SnapshotToolInput):
+    kind: Literal["analysis", "recovery"]
+    reference_id: UUID | None = None
 
 
 def movement(snapshot: ProjectSnapshot, equipment_id: UUID):
@@ -353,6 +359,40 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
                             world_version=source.world_version, details={"run_id": str(run_id)})
             return result
         return await call(request.project_id, "OPTIMIZE_RECOVERY", run)
+
+    @server.tool(annotations=READ)
+    async def get_investigation_results(
+        request: InvestigationResultsRequest,
+    ) -> AnalysisBundle | RecoveryResult | ErrorResponse:
+        """Read a recorded analysis or recovery result pinned to the current world version."""
+        def run() -> AnalysisBundle | RecoveryResult:
+            project_id = request.project_id
+            with workflow.project(project_id, principal()) as store:
+                if store.get_project(project_id).world_version != request.world_version:
+                    raise invalid("Investigation requires the current world version.", project_id)
+                if request.kind == "analysis":
+                    if request.reference_id is not None:
+                        result = store.analysis(project_id, request.reference_id)
+                    else:
+                        records = store.list_records(
+                            project_id, "analysis", world_version=request.world_version, limit=1,
+                        )
+                        if not records:
+                            raise invalid("No recorded analysis for this world version.", project_id)
+                        result = AnalysisBundle.model_validate(records[0].payload)
+                else:
+                    if request.reference_id is None:
+                        raise invalid("Supply an evaluated recovery result ID.", project_id)
+                    record = store.maybe_record(project_id, "scenario_result", request.reference_id)
+                    if record is not None:
+                        result = RecoveryResult.model_validate(record.payload)
+                    else:
+                        record = store.record(project_id, "recovery", request.reference_id)
+                        result = RecoveryResult.model_validate(record.payload["result"])
+                if (result.project_id, result.world_version) != (project_id, request.world_version):
+                    raise invalid("The result belongs to a different world version.", project_id)
+            return result
+        return await call(request.project_id, "GET_INVESTIGATION_RESULTS", run)
 
     @server.tool(annotations=READ)
     async def get_evidence(request: GetEvidenceRequest) -> EvidenceLookup | ErrorResponse:
