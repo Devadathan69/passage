@@ -1,5 +1,6 @@
 """Validate MCP results and keep raw project text out of model context."""
 
+import re
 from typing import Literal
 
 from pydantic import TypeAdapter
@@ -16,6 +17,8 @@ from passage.contracts.geometry import MotionPlanningResult
 from passage.contracts.jobs import JobStatus
 from passage.contracts.mcp import EvidenceLookup, ProjectLookupResult, RootCauseTrace
 from passage.contracts.snapshot import ProjectSnapshot
+
+CANONICAL_TAG = re.compile(r"[A-Za-z0-9_.:-]{1,80}")
 
 ADAPTERS = {
     "get_project": TypeAdapter(ProjectLookupResult),
@@ -41,7 +44,10 @@ def motion(result: MotionPlanningResult) -> dict:
     return fields(
         result, "status", "equipment_id", "effective_at", "algorithm_version", "blocking_geometry_ids",
         "minimum_clearance_m", "resolution_m", "uncertainty_margin_m",
-    ) | {"evidence_ids": refs(result.evidence)}
+    ) | {
+        "evidence_ids": refs(result.evidence),
+        "confidence_score": result.confidence.score if result.confidence else None,
+    }
 
 
 def impact(result: ImpactAnalysisResult) -> dict:
@@ -56,7 +62,7 @@ def snapshot(result: ProjectSnapshot) -> dict:
         "effective_at": result.effective_at.isoformat(),
         "entities": [
             fields(item, "entity_id", "type")
-            | {"canonical_tag": item.canonical_tag[:80]}
+            | ({"canonical_tag": item.canonical_tag} if CANONICAL_TAG.fullmatch(item.canonical_tag) else {})
             for item in result.entities
         ],
         "movements": [fields(
@@ -90,7 +96,10 @@ def project_data(result: Contract) -> dict:
                     fields(
                         item, "finding_id", "category", "determination", "severity", "affected_ids",
                         "proof_ids", "review_status", "resolution_status",
-                    ) | {"evidence_ids": refs(item.evidence)}
+                    ) | {
+                        "evidence_ids": refs(item.evidence),
+                        "confidence_score": item.confidence.score,
+                    }
                     for item in result.finding_records
                 ],
                 "schedule": impact(result.impact) if result.impact is not None else None,
@@ -125,6 +134,7 @@ def project_data(result: Contract) -> dict:
                     "before": fields(proof.before, "effective_at", "outcome") if proof.before else None,
                     "after": fields(proof.after, "effective_at", "outcome") if proof.after else None,
                     "evidence_ids": refs(proof.evidence),
+                    "confidence_score": proof.confidence.score,
                 }
             return {"evidence_id": str(result.reference.evidence_id)} if result.reference else {}
         case MotionPlanningResult():

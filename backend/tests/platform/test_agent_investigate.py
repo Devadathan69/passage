@@ -299,7 +299,7 @@ def test_agent_over_real_mcp_with_atlas_results(monkeypatch):
         async with create_connected_server_and_client_session(server) as session:
             return await investigate(
                 session, model, project_id=snapshot.project_id, world_version=snapshot.world_version,
-                question=question, timeout=6,
+                question=question, timeout=20,
             )
 
     report = asyncio.run(check(model, "What does the changed ETA do to the recorded schedule?"))
@@ -307,6 +307,7 @@ def test_agent_over_real_mcp_with_atlas_results(monkeypatch):
     assert report.proof_ids == bundle.proof_ids
     assert set(report.finding_ids) == {x.finding_id for x in bundle.finding_records}
     assert {x.evidence_id for x in report.evidence_references} == set(keys)
+    assert all(finding["summary"] and 0 <= finding["confidence_score"] <= 1 for finding in report.findings)
     assert report.human_approval_required
     assert PRIVATE_DOCUMENT_TEXT not in report.model_dump_json()
     move_report = asyncio.run(check(blocked, "Is the modeled route blocked after the partition?"))

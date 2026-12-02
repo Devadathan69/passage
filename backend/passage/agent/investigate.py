@@ -443,7 +443,10 @@ class Run:
             limits = record.limitations
             if isinstance(record, AnalysisBundle):
                 report.finding_ids.extend(item.finding_id for item in record.finding_records)
-                report.findings.extend(data["findings"])
+                report.findings.extend(
+                    finding | fields(recorded, "summary", "proposed_action")
+                    for finding, recorded in zip(data["findings"], record.finding_records, strict=True)
+                )
                 if record.impact:
                     schedules.add(record.impact.status)
                     report.affected_activities.extend(record.impact.affected_activities)
