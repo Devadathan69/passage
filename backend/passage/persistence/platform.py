@@ -262,7 +262,7 @@ class PlatformStore:
                 stored = {**existing.payload, "world_version": reference.world_version}
                 if stored != reference.model_dump(mode="json"):
                     raise _conflict(project_id, "The source reference is already registered.")
-        sources = set(event.evidence_ids)
+        sources = {key for item in (*snapshot.events, event) for key in item.evidence_ids}
         for record in (
             *snapshot.facts, *snapshot.relationships, *snapshot.equipment, *snapshot.activities,
             *snapshot.order_lines, *snapshot.deliveries, *snapshot.planned_site_changes,
@@ -271,7 +271,13 @@ class PlatformStore:
             sources.update(record.evidence_ids)
         sources.update(alias.evidence_id for entity in snapshot.entities for alias in entity.aliases)
         for observation in snapshot.observations:
-            sources.update(reference.evidence_id for reference in observation.evidence)
+            for reference in observation.evidence:
+                sources.add(reference.evidence_id)
+                registered = evidence.get(reference.evidence_id)
+                if registered is not None and registered.model_dump(exclude={"world_version"}) != (
+                    reference.model_dump(exclude={"world_version"})
+                ):
+                    raise _conflict(project_id, "An observation disagrees with its registered evidence.")
         if sources - evidence.keys():
             raise _conflict(project_id, "A versioned record refers to evidence missing from its snapshot.")
         return new_evidence
