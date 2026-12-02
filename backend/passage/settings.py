@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_prefix="PASSAGE_", env_file=ROOT / ".env", env_file_encoding="utf-8", extra="ignore"
+        env_prefix="PASSAGE_", env_file=ROOT / ".env", env_file_encoding="utf-8",
+        extra="ignore", hide_input_in_errors=True
     )
 
     database_url: SecretStr = SecretStr(
@@ -20,6 +21,7 @@ class Settings(BaseSettings):
     )
     app_secret: SecretStr = SecretStr("")
     principal_tokens: dict[str, SecretStr] = {}
+    legacy_project_owner: str = ""
     mcp_stdio_token: SecretStr = SecretStr("")
     allow_local_project_access: bool = False
     artifact_root: Path = ROOT / "var" / "artifacts"
@@ -45,6 +47,13 @@ class Settings(BaseSettings):
         if len(set(tokens)) != len(tokens) or (legacy and legacy in tokens):
             raise ValueError("Each project principal must have a distinct token")
         return self
+
+    @field_validator("legacy_project_owner")
+    @classmethod
+    def validate_legacy_owner(cls, value: str) -> str:
+        if value and not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", value):
+            raise ValueError("Use a valid principal name for the legacy project owner")
+        return value
 
     @field_validator("database_url")
     @classmethod

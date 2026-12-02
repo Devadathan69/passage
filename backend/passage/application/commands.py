@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import Field, JsonValue, model_validator
 
 from passage.contracts.analysis import PermittedChange, ScenarioChange
-from passage.contracts.common import NonEmpty, Timestamp, Versioned, WorldVersion
+from passage.contracts.common import NonEmpty, ReviewStatus, Timestamp, Versioned, WorldVersion
 from passage.contracts.geometry import CalibrationMarker, ObstacleMarker
 
 
@@ -70,3 +70,12 @@ class MatchReviewRecord(Versioned):
     evidence: list[dict[str, JsonValue]]
     message: str
     extraction_candidate: dict[str, JsonValue] | None = None
+    review_status: ReviewStatus = "REVIEW_REQUIRED"
+    review_event_id: UUID | None = None
+    corrected_artifact_id: UUID | None = None
+    replacement_job_id: UUID | None = None
+
+
+class MatchCorrectionCommand(Versioned):
+    expected_version: WorldVersion
+    artifact_id: UUID

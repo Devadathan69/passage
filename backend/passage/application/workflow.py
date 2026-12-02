@@ -10,10 +10,11 @@ from tempfile import TemporaryDirectory
 from uuid import UUID, uuid4, uuid5
 
 from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from passage.contracts.analysis import DependencyProof, RecoveryScenario
-from passage.contracts.evidence import Artifact
+from passage.contracts.evidence import Artifact, EvidenceReference, WholeArtifact
 from passage.contracts.geometry import CaptureInput, ObservationProposal
 from passage.contracts.jobs import JobStatus
 from passage.contracts.snapshot import ProjectSnapshot
@@ -23,6 +24,7 @@ from passage.contracts.world import (
     ReviewDecisionResult,
     WorldVersionRecord,
 )
+from passage.persistence.models import JobRow
 from passage.persistence.platform import PlatformStore
 from passage.settings import Settings
 from passage.storage.local import LocalArtifactStore
@@ -30,12 +32,16 @@ from passage.storage.local import LocalArtifactStore
 from .commands import (
     CaptureCommand,
     CaptureProfile,
+    ImportCommand,
+    MatchCorrectionCommand,
+    MatchReviewRecord,
     QueuedCommand,
     ScenarioCommand,
     ScenarioRunCommand,
 )
 from .errors import PassageError
 from .inputs import read_artifact, register_bytes
+from .queries import proof_basis
 
 Principal = str | None
 
@@ -47,6 +53,24 @@ def invalid(message: str, project_id: UUID) -> PassageError:
 def check_version(project_id: UUID, actual: int, expected: int) -> None:
     if actual != expected:
         raise PassageError(409, "CONFLICT", "The project version has changed.", project_id=project_id)
+
+
+def resolve_waiting_jobs(
+    store: PlatformStore, project_id: UUID, operation: str, result_id: UUID, *, approved: bool,
+) -> None:
+    rows = store.session.scalars(select(JobRow).where(
+        JobRow.project_id == project_id, JobRow.operation == operation,
+        JobRow.result_id == result_id, JobRow.status == "WAITING_FOR_REVIEW",
+    ).with_for_update().execution_options(populate_existing=True))
+    for row in rows:
+        error = None if approved else PassageError(
+            409, "CONFLICT", "The result was rejected in project review.",
+            project_id=project_id, operation=operation,
+        ).response
+        store._close_job(
+            row, status="SUCCEEDED" if approved else "FAILED_FINAL", now=datetime.now(UTC),
+            result_id=result_id, error=error,
+        )
 
 
 def advance(snapshot: ProjectSnapshot) -> ProjectSnapshot:
@@ -168,15 +192,40 @@ class Workflow:
     def capture(
         self, project_id: UUID, principal: Principal, command: CaptureCommand,
     ) -> ObservationProposal:
+        with self.project(project_id, principal, write=True) as store:
+            check_version(project_id, store.get_project(project_id).world_version, command.expected_version)
+        result = self.prepare_capture(project_id, command)
+        with self.project(project_id, principal, write=True) as store:
+            return self.persist_capture(store, result, principal)
+
+    def queue_capture(
+        self, project_id: UUID, principal: Principal, command: CaptureCommand,
+    ) -> JobStatus:
+        payload = command.model_dump(mode="json") | {"actor": principal}
+        key = "capture:" + hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+        with self.project(project_id, principal, write=True) as store:
+            project = store.get_project(project_id, lock=True)
+            if prior := store.job_for_key(project_id, key):
+                return prior
+            check_version(project_id, project.world_version, command.expected_version)
+            if store.artifact(project_id, command.artifact_id).kind != "PHOTO":
+                raise invalid("Observation input must be a registered photo.", project_id)
+            job = store.enqueue(project_id, command.expected_version, "CAPTURE", payload, key)
+            store.audit(project_id, "CAPTURE_QUEUED", principal=principal,
+                        world_version=command.expected_version, job_id=job.job_id)
+            return job
+
+    def prepare_capture(self, project_id: UUID, command: CaptureCommand) -> ObservationProposal:
         from passage.intelligence.vision import calibrate_observation
 
-        with self.project(project_id, principal, write=True) as store:
-            snapshot = store.snapshot(project_id)
-            check_version(project_id, snapshot.world_version, command.expected_version)
+        with self.sessions() as session:
+            store = PlatformStore(session)
+            check_version(project_id, store.get_project(project_id).world_version, command.expected_version)
+            snapshot = store.snapshot(project_id, command.expected_version)
             artifact = store.artifact(project_id, command.artifact_id)
-            if artifact.kind != "PHOTO":
-                raise invalid("Observation input must be a registered photo.", project_id)
             profile_record = store.maybe_record(project_id, "capture_profile", project_id)
+        if artifact.kind != "PHOTO":
+            raise invalid("Observation input must be a registered photo.", project_id)
         profile = CaptureProfile.model_validate(profile_record.payload) if profile_record else None
         markers = command.calibration_markers or (profile.calibration_markers if profile else [])
         obstacle = command.obstacle_marker or (profile.obstacle_marker if profile else None)
@@ -188,19 +237,65 @@ class Workflow:
         with TemporaryDirectory() as directory:
             path = Path(directory) / "capture"
             path.write_bytes(read_artifact(self.storage, artifact))
-            result = calibrate_observation(CaptureInput(
+            return calibrate_observation(CaptureInput(
                 project_id=project_id, world_version=snapshot.world_version, artifact=artifact,
                 source_path=path, observed_at=command.observed_at, calibration_markers=markers,
                 entity_hints=command.entity_hints, obstacle_marker=obstacle,
             ))
-        with self.project(project_id, principal, write=True) as store:
-            check_version(project_id, store.get_project(project_id, lock=True).world_version,
-                          command.expected_version)
-            store.put_record(project_id, result.world_version, "observation", result.observation_id,
-                             result.model_dump(mode="json"), replace=True)
-            store.audit(project_id, "OBSERVATION_PROPOSED", principal=principal,
-                        world_version=result.world_version, details={"observation_id": str(result.observation_id)})
+    @staticmethod
+    def persist_capture(
+        store: PlatformStore, result: ObservationProposal, principal: Principal,
+    ) -> ObservationProposal:
+        project_id = result.project_id
+        check_version(project_id, store.get_project(project_id, lock=True).world_version, result.world_version)
+        if prior := store.maybe_record(project_id, "observation", result.observation_id):
+            return ObservationProposal.model_validate(prior.payload)
+        store.put_record(project_id, result.world_version, "observation", result.observation_id,
+                         result.model_dump(mode="json"))
+        store.audit(project_id, "OBSERVATION_PROPOSED", principal=principal,
+                    world_version=result.world_version, details={"observation_id": str(result.observation_id)})
         return result
+
+    def correct_match(
+        self, project_id: UUID, principal: Principal, match_id: UUID, command: MatchCorrectionCommand,
+    ) -> JobStatus:
+        with self.project(project_id, principal, write=True) as store:
+            project = store.get_project(project_id, lock=True)
+            record = store.record(project_id, "match", match_id)
+            match = MatchReviewRecord.model_validate(record.payload)
+            key = f"match-correction:{match_id}:{command.artifact_id}:{command.expected_version}"
+            if prior := store.job_for_key(project_id, key):
+                return prior
+            check_version(project_id, project.world_version, command.expected_version)
+            if match.review_status != "REJECTED" or match.replacement_job_id:
+                raise invalid("Only an unresolved rejected match accepts a corrected source.", project_id)
+            original = store.artifact(project_id, match.artifact_id)
+            corrected = store.artifact(project_id, command.artifact_id)
+            if corrected.kind != original.kind or corrected.sha256 == original.sha256:
+                raise invalid("Supply a changed registered artifact of the original source type.", project_id)
+            original_job = store.session.get(JobRow, match_id)
+            if original_job is None or original_job.project_id != project_id or original_job.operation != "IMPORT":
+                raise invalid("The original import for this match cannot be recovered.", project_id)
+            previous = ImportCommand.model_validate({
+                key: value for key, value in original_job.payload.items()
+                if key not in {"actor", "corrects_match_id", "corrected_artifact_id"}
+            })
+            if original.artifact_id not in previous.artifact_ids or corrected.artifact_id in previous.artifact_ids:
+                raise invalid("The corrected source must replace one artifact from the original import.", project_id)
+            imported = ImportCommand(
+                expected_world_version=command.expected_version, options=previous.options,
+                artifact_ids=[corrected.artifact_id if item == original.artifact_id else item
+                              for item in previous.artifact_ids],
+            )
+            payload = imported.model_dump(mode="json", exclude={"idempotency_key"}) | {
+                "actor": principal, "corrects_match_id": str(match_id),
+                "corrected_artifact_id": str(corrected.artifact_id),
+            }
+            job = store.enqueue(project_id, command.expected_version, "IMPORT", payload, key)
+            store.audit(project_id, "MATCH_CORRECTION_QUEUED", principal=principal,
+                        world_version=command.expected_version, job_id=job.job_id,
+                        details={"match_id": str(match_id), "artifact_id": str(corrected.artifact_id)})
+            return job
 
     def review(
         self, project_id: UUID, principal: Principal, command: ReviewDecisionRequest,
@@ -215,14 +310,20 @@ class Workflow:
                     target_id=command.target_id, decision=command.decision,
                 )
             check_version(project_id, project.world_version, command.expected_version)
-            snapshot = advance(store.snapshot(project_id, command.expected_version))
+            parent = store.snapshot(project_id, command.expected_version)
+            snapshot = advance(parent)
             source_kind = {"OBSERVATION": "observation", "DEPENDENCY": "proof", "MATCH": "match"}[
                 command.target_type
             ]
             record = store.record(project_id, source_kind, command.target_id)
-            check_version(project_id, record.world_version, command.expected_version)
+            if command.target_type == "DEPENDENCY" or (
+                command.target_type == "OBSERVATION" and command.decision == "APPROVED"
+            ):
+                check_version(project_id, record.world_version, command.expected_version)
             evidence_ids = []
             layer = "INFERRED"
+            match = None
+            basis_id = None
             if command.target_type == "OBSERVATION":
                 proposal = ObservationProposal.model_validate(record.payload)
                 obstacle = [
@@ -248,8 +349,26 @@ class Workflow:
             elif command.target_type == "DEPENDENCY":
                 proof = DependencyProof.model_validate(record.payload)
                 evidence_ids = [item.evidence_id for item in proof.evidence]
+                basis_id = proof_basis(parent, proof)
+                if store.maybe_record(project_id, "proof_basis_review", basis_id):
+                    raise invalid("This modeled dependency basis already has a review decision.", project_id)
             elif command.decision == "APPROVED":
                 raise invalid("Submit a corrected source with one unambiguous identity to approve this match.", project_id)
+            else:
+                match = MatchReviewRecord.model_validate(record.payload)
+                if match.review_status != "REVIEW_REQUIRED":
+                    raise invalid("This match already has a review decision.", project_id)
+                artifact = store.artifact(project_id, match.artifact_id)
+                if artifact.artifact_id not in {item.artifact_id for item in snapshot.artifacts}:
+                    snapshot.artifacts.append(artifact)
+                evidence = EvidenceReference(
+                    project_id=project_id, world_version=snapshot.world_version,
+                    evidence_id=uuid5(command.target_id, "reviewed-match-source"),
+                    artifact_id=artifact.artifact_id, source_kind="match_review",
+                    locator=WholeArtifact(), source_version=artifact.revision,
+                )
+                snapshot.evidence.append(evidence)
+                evidence_ids = [evidence.evidence_id]
             snapshot, event = with_event(
                 snapshot, kind="REVIEW_DECIDED", key=key, evidence_ids=evidence_ids,
                 payload=body, source="Authenticated project review", layer=layer,
@@ -257,9 +376,21 @@ class Workflow:
             store.commit_snapshot(snapshot, event, command.expected_version)
             receipt = body | {"reviewer": principal, "event_id": str(event.event_id)}
             store.put_record(project_id, snapshot.world_version, "review", event.event_id, receipt)
-            if command.target_type == "DEPENDENCY":
+            if basis_id:
+                receipt["basis_id"] = str(basis_id)
                 store.put_record(project_id, snapshot.world_version, "proof_review", command.target_id,
-                                 receipt, replace=True)
+                                 receipt)
+                store.put_record(project_id, snapshot.world_version, "proof_basis_review", basis_id, receipt)
+            if match:
+                decided = match.model_copy(update={
+                    "review_status": command.decision, "review_event_id": event.event_id,
+                })
+                store.put_record(project_id, snapshot.world_version, "match", command.target_id,
+                                 decided.model_dump(mode="json"), replace=True)
+                resolve_waiting_jobs(store, project_id, "IMPORT", command.target_id, approved=False)
+            elif command.target_type == "OBSERVATION":
+                resolve_waiting_jobs(store, project_id, "CAPTURE", command.target_id,
+                                     approved=command.decision == "APPROVED")
             store.enqueue(project_id, snapshot.world_version, "ANALYSIS",
                           {"effective_at": None, "entity_ids": []}, "analysis:review:" + str(event.event_id))
             store.audit(project_id, "REVIEW_DECIDED", principal=principal, world_version=snapshot.world_version,
