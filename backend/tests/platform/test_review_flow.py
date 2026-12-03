@@ -253,3 +253,251 @@ def test_match_rejection_ends_job_and_corrected_artifact_supersedes_it(atlas):
         assert any(ref.artifact_id == corrected.artifact_id and ref.evidence_id in event.evidence_ids
                    for ref in snapshot.evidence)
     assert client.post(f"{url}/corrections", json=request).json()["job_id"] == replacement_id
+
+
+def test_formal_certificates_are_versioned_project_scoped_and_replayable(atlas):
+    import asyncio
+
+    from mcp.shared.memory import create_connected_server_and_client_session
+
+    from benchmarks.workspace import recovery_request
+    from passage.intelligence.verification import checker
+    from passage.mcp.server import create_server, mcp_principal
+
+    client, workflow, pid = atlas
+    prefix = f"/api/v1/projects/{pid}"
+    first_checks = client.get(f"{prefix}/verifications").json()["items"]
+    assert first_checks
+    old_id = first_checks[0]["verification_id"]
+    old_certificate = client.get(f"{prefix}/verifications/{old_id}/certificate").json()
+
+    _, job = import_revised_email(workflow, pid, (ATLAS / "sources/supplier-eta-revised.eml").read_bytes(), 1)
+    assert job.status == "SUCCEEDED", job.error
+    result = client.get(f"{prefix}/analyses/{job.result_id}").json()
+    records = client.get(f"{prefix}/verifications", params={"world_version": 2}).json()["items"]
+    assert {item["verification_id"] for item in records} == set(result["verification_ids"])
+    check = next(item for item in records if item["certificate_type"] == "access")
+    key = check["verification_id"]
+    compiled = checker._LOCAL.is_file() or checker._INSTALLED.is_file()
+    assert check["status"] == ("FORMALLY_VERIFIED" if compiled else "VERIFIER_UNAVAILABLE")
+    assert check["world_version"] == 2 and check["analysis_id"] == str(job.result_id)
+    assert check["human_approval_required"] and check["subject_id"] in result["proof_ids"]
+    certificate = client.get(f"{prefix}/verifications/{key}/certificate").json()
+    assert certificate["input_digest"] == check["input_digest"]
+    assert certificate["certificate_digest"] == check["certificate_digest"]
+    assert certificate["assumptions"] and certificate["evidence_ids"]
+    stale = client.get(f"{prefix}/verifications/{old_id}").json()
+    assert stale["status"] == "STALE" and stale["recorded_status"] == first_checks[0]["status"]
+    assert client.get(f"{prefix}/verifications/{old_id}/certificate").json() == old_certificate
+    assert client.post(f"{prefix}/verifications/{key}/replay?world_version=1").status_code == 409
+    other = client.post("/api/v1/projects", json={"name": "Second synthetic project"}).json()["project_id"]
+    assert client.get(f"/api/v1/projects/{other}/verifications/{key}").status_code == 404
+    with workflow.project(pid, PRINCIPAL) as store:
+        snapshot = store.snapshot(pid)
+    _, _, config = atlas_model()
+    plan = recovery_request(snapshot, config)
+    proposal = client.post(f"{prefix}/scenarios", json={
+        "parent_version": 2, "changes": [change.model_dump(mode="json") for change in plan.scenarios[0].changes],
+    })
+    assert proposal.status_code == 201, proposal.text
+    scenario_id = proposal.json()["scenario_id"]
+    queued = client.post(f"{prefix}/scenarios/{scenario_id}/evaluate", json={
+        "expected_version": 2, "permitted_windows": [w.model_dump(mode="json") for w in plan.permitted_windows],
+    })
+    assert queued.status_code == 202, queued.text
+    assert run_one(workflow)
+    branch = client.get(f"/api/v1/jobs/{queued.json()['job_id']}").json()
+    assert branch["status"] == "SUCCEEDED", branch["error"]
+    recovery = client.get(f"{prefix}/scenario-results/{branch['result_id']}").json()
+    recovery_key, = recovery["verification_ids"]
+    recovery_check = client.get(f"{prefix}/verifications/{recovery_key}").json()
+    assert recovery_check["scenario_id"] == scenario_id
+    assert recovery_check["analysis_id"] == branch["result_id"]
+    assert recovery_check["certificate_type"] == "recovery" and recovery_check["status"] == check["status"]
+    assert recovery["candidates"][0]["status"] == "MODEL_VERIFIED"
+    server = create_server(client.app.state.projects, client.app.state.settings)
+
+    async def check_mcp():
+        token = mcp_principal.set(PRINCIPAL)
+        try:
+            async with create_connected_server_and_client_session(server) as session:
+                request = {"request": {"project_id": str(pid), "world_version": 2, "verification_id": key}}
+                for name, expected in [
+                    ("get_verification_result", check), ("get_formal_certificate", certificate),
+                    ("verify_dependency", check),
+                ]:
+                    call = await session.call_tool(name, request)
+                    assert not call.isError and call.structuredContent["result"] == expected
+                branch_call = await session.call_tool("verify_recovery_plan", {"request": {
+                    **request["request"], "verification_id": recovery_key,
+                }})
+                assert not branch_call.isError and branch_call.structuredContent["result"] == recovery_check
+                investigation = await session.call_tool("get_investigation_results", {"request": {
+                    "kind": "recovery", "project_id": str(pid), "world_version": 2, "reference_id": branch["result_id"],
+                }})
+                assert investigation.structuredContent["result"]["verifications"] == [recovery_check]
+                wrong = await session.call_tool("verify_recovery_plan", request)
+                assert wrong.structuredContent["result"]["code"] == "VALIDATION_ERROR"
+        finally:
+            mcp_principal.reset(token)
+
+    asyncio.run(check_mcp())
+    assert client.get(f"{prefix}/snapshot").json()["world_version"] == 2
+
+
+def test_replaying_after_verifier_recovery_preserves_both_attempts(atlas, monkeypatch, tmp_path):
+    from passage.intelligence.verification import checker
+
+    if not (checker._INSTALLED.is_file() or checker._LOCAL.is_file()):
+        pytest.skip("Build the pinned Lean executable to exercise a verifier recovery.")
+    client, workflow, pid = atlas
+    prefix = f"/api/v1/projects/{pid}"
+    with monkeypatch.context() as env:
+        env.setattr(checker, "_LOCAL", tmp_path / "missing-local-checker")
+        env.setattr(checker, "_INSTALLED", tmp_path / "missing-installed-checker")
+        _, job = import_revised_email(workflow, pid, (ATLAS / "sources/supplier-eta-revised.eml").read_bytes(), 1)
+        assert job.status == "SUCCEEDED", job.error
+        before = client.get(f"{prefix}/analyses/{job.result_id}").json()
+        original = next(row for row in client.get(f"{prefix}/verifications").json()["items"]
+                        if row["certificate_type"] == "access")
+        assert original["status"] == "VERIFIER_UNAVAILABLE"
+
+    key = original["verification_id"]
+    retry = client.post(f"{prefix}/verifications/{key}/replay?world_version=2")
+    assert retry.status_code == 200, retry.text
+    accepted = retry.json()
+    assert accepted["status"] == "FORMALLY_VERIFIED"
+    assert accepted["input_digest"] == original["input_digest"]
+    assert accepted["certificate_digest"] == original["certificate_digest"]
+    assert client.get(f"{prefix}/verifications/{key}").json() == original
+    new_key = accepted["verification_id"]
+    after = client.get(f"{prefix}/analyses/{job.result_id}").json()
+    assert after["verification_ids"] == [*before["verification_ids"], new_key]
+    assert client.post(f"{prefix}/verifications/{key}/replay?world_version=2").json() == accepted
+    assert client.get(f"{prefix}/analyses/{job.result_id}").json() == after
+
+
+def test_retries_link_checks_only_to_the_recorded_computation(atlas):
+    from benchmarks.workspace import recovery_request
+    from passage.application.jobs import run_bundle
+    from passage.application.queries import save_bundle
+    from passage.application.verification import check_requests, save_recovery
+    from passage.intelligence.recovery import evaluate_recovery
+    from passage.intelligence.verification import analysis_requests, recovery_requests
+
+    _, workflow, pid = atlas
+    with workflow.project(pid, PRINCIPAL) as store:
+        snapshot = store.snapshot(pid)
+    bundle = run_bundle(workflow, snapshot).model_copy(update={"run_id": uuid4()})
+    requests = analysis_requests(snapshot, bundle)
+    checks = check_requests(requests, pid, snapshot.world_version, bundle.run_id)
+    legacy = bundle.model_copy(deep=True)
+    legacy.metrics.duration_ms = 1234
+    for proof in legacy.discovery.proofs:
+        proof.run.duration_ms = 4321
+    with workflow.project(pid, PRINCIPAL, write=True) as store:
+        store.save_analysis(legacy)
+        different = bundle.model_copy(update={"impact": None, "status": "INCONCLUSIVE"})
+        assert not save_bundle(store, different, checks).verification_ids
+        assert all(store.maybe_record(pid, "formal_result", r.verification_id) is None for _, r in checks)
+        linked = save_bundle(store, bundle, checks)
+        assert linked.metrics.duration_ms == 1234
+        assert linked.verification_ids == [r.verification_id for _, r in checks]
+        assert save_bundle(store, bundle, checks) == linked
+
+    _, _, config = atlas_model()
+    inputs = recovery_request(snapshot, config)
+    computed = evaluate_recovery(inputs)
+    assert computed.candidates[0].status == "MODEL_VERIFIED"
+    incomplete = computed.model_copy(deep=True)
+    first = incomplete.candidates[0]
+    first.status, first.rank, first.impact, first.motion = "UNRESOLVED", None, None, None
+    first.unresolved_requirements = ["Candidate evaluation budget exhausted."]
+    for mcp_inputs in (None, {"case": "same candidate set"}):
+        key = uuid4()
+        requests = recovery_requests(inputs, computed, key)
+        checks = check_requests(requests, pid, snapshot.world_version, key)
+        with workflow.project(pid, PRINCIPAL, write=True) as store:
+            save_recovery(store, key, incomplete, [], inputs=mcp_inputs)
+            retried = save_recovery(store, key, computed, checks, inputs=mcp_inputs)
+            assert retried == incomplete and not retried.verification_ids
+            assert all(store.maybe_record(pid, "formal_result", r.verification_id) is None for _, r in checks)
+
+
+def test_recovery_respects_reviewed_spatial_dependency_on_each_branch(atlas):
+    import asyncio
+
+    from mcp.shared.memory import create_connected_server_and_client_session
+
+    from benchmarks.workspace import recovery_request
+    from passage.contracts.common import TimeInterval
+    from passage.mcp.server import create_server, mcp_principal
+
+    client, workflow, pid = atlas
+    prefix = f"/api/v1/projects/{pid}"
+    _, arrival_job = import_revised_email(
+        workflow, pid, (ATLAS / "sources/supplier-eta-revised.eml").read_bytes(), 1,
+    )
+    assert arrival_job.status == "SUCCEEDED"
+    with workflow.project(pid, PRINCIPAL) as store:
+        proof, = store.analysis(pid, arrival_job.result_id).discovery.proofs
+    review(client, pid, proof.proof_id, "DEPENDENCY", "REJECTED", 2)
+    assert run_one(workflow)
+    with workflow.project(pid, PRINCIPAL) as store:
+        snapshot = store.snapshot(pid, 3)
+
+    _, _, config = atlas_model()
+    inputs = recovery_request(snapshot, config)
+    # Moving the ETA leaves the reviewed geometry intact. Moving the wall changes its basis.
+    closure = snapshot.planned_site_changes[0]
+    late = closure.effective_at + timedelta(days=1)
+    inputs.scenarios[0].changes[0].parameters = {"expected_at": late.isoformat()}
+    inputs.permitted_windows[0].window = TimeInterval(start=late, end=late + timedelta(days=1))
+    ids = []
+    for scenario in inputs.scenarios:
+        saved = client.post(f"{prefix}/scenarios", json={
+            "parent_version": 3, "changes": [c.model_dump(mode="json") for c in scenario.changes],
+        })
+        assert saved.status_code == 201, saved.text
+        ids.append(saved.json()["scenario_id"])
+    options = {
+        "permitted_windows": [w.model_dump(mode="json") for w in inputs.permitted_windows],
+        "candidate_ids": ids[1:],
+    }
+    queued = client.post(f"{prefix}/scenarios/{ids[0]}/evaluate", json={"expected_version": 3, **options})
+    assert queued.status_code == 202, queued.text
+    assert run_one(workflow)
+    job = client.get("/api/v1/jobs/" + queued.json()["job_id"]).json()
+    assert job["status"] == "SUCCEEDED", job["error"]
+    worker = client.get(f"{prefix}/scenario-results/{job['result_id']}").json()
+
+    async def via_mcp():
+        server = create_server(client.app.state.projects, client.app.state.settings)
+        token = mcp_principal.set(PRINCIPAL)
+        try:
+            async with create_connected_server_and_client_session(server) as session:
+                call = await session.call_tool("optimize_recovery", {"request": {
+                    "project_id": str(pid), "scenario_id": ids[0], "constraints": options,
+                    "allowed_actions": inputs.allowed_actions, "objective": inputs.objective,
+                }})
+                assert not call.isError
+                return call.structuredContent["result"]
+        finally:
+            mcp_principal.reset(token)
+
+    pair = (str(snapshot.movements[0].activity_id), str(closure.activity_id))
+    for output in (worker, asyncio.run(via_mcp())):
+        blocked, rescheduled = output["candidates"]
+        assert blocked["impact"]["status"] == "FEASIBLE_IN_MODEL"
+        assert blocked["motion"]["status"] == "BLOCKED_IN_MODEL"
+        assert rescheduled["status"] == "MODEL_VERIFIED"
+        results = [client.get(f"{prefix}/verifications/{key}").json() for key in output["verification_ids"]]
+        assert [r["scenario_id"] for r in results] == ids
+        assert results[0]["status"] == "INCONCLUSIVE"
+        assert all(r["certificate_type"] == "recovery" for r in results)
+        edge_sets = []
+        for record in results:
+            cert = client.get(f"{prefix}/verifications/{record['verification_id']}/certificate").json()
+            edge_sets.append({(e["source"], e["target"]) for e in cert["instance"]["edges"]})
+        assert pair not in edge_sets[0]
+        assert pair in edge_sets[1]

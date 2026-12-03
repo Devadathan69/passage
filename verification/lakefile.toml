@@ -1,0 +1,10 @@
+name = "passage_verification"
+version = "1.0.0"
+defaultTargets = ["Passage", "passage_verify"]
+[leanOptions]
+autoImplicit = false
+[[lean_lib]]
+name = "Passage"
+[[lean_exe]]
+name = "passage_verify"
+root = "Passage.Main"

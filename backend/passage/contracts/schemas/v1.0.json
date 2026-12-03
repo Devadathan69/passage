@@ -460,6 +460,14 @@
           "title": "Summary",
           "type": "string"
         },
+        "verification_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Verification Ids",
+          "type": "array"
+        },
         "world_version": {
           "minimum": 0,
           "title": "World Version",
@@ -5538,6 +5546,14 @@
           ],
           "default": null,
           "title": "Time Limit S"
+        },
+        "verification_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Verification Ids",
+          "type": "array"
         },
         "world_version": {
           "minimum": 0,

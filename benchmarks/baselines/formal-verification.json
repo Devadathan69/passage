@@ -1,0 +1,551 @@
+{
+  "seed": 74213,
+  "cases": 64,
+  "matched": 64,
+  "by_status": {
+    "FORMALLY_VERIFIED": 33,
+    "CERTIFICATE_REJECTED": 31
+  },
+  "certificate_types_exercised": [
+    "access",
+    "dependency",
+    "infeasibility",
+    "reachable",
+    "recovery",
+    "schedule"
+  ],
+  "median_adapter_latency_ms": 64.3895,
+  "max_certificate_bytes": 4541,
+  "atlas_overhead": [
+    {
+      "world_version": 0,
+      "verified_claims": 6,
+      "expected_claims": 6,
+      "python_reasoning_ms": 33.014,
+      "normalization_and_checks_ms": 414.721,
+      "total_ms": 447.736
+    },
+    {
+      "world_version": 1,
+      "verified_claims": 6,
+      "expected_claims": 6,
+      "python_reasoning_ms": 38.922,
+      "normalization_and_checks_ms": 413.679,
+      "total_ms": 452.602
+    }
+  ],
+  "results": [
+    {
+      "case": "pump.schedule",
+      "type": "schedule",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 1277,
+      "latency_ms": 64.652
+    },
+    {
+      "case": "pump.duration",
+      "type": "schedule",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 1276,
+      "latency_ms": 64.346
+    },
+    {
+      "case": "pump.missing",
+      "type": "schedule",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 1240,
+      "latency_ms": 64.333
+    },
+    {
+      "case": "pump.duplicate",
+      "type": "schedule",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 1315,
+      "latency_ms": 64.586
+    },
+    {
+      "case": "pump.duplicate-definition",
+      "type": "schedule",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 1409,
+      "latency_ms": 64.511
+    },
+    {
+      "case": "pump.path",
+      "type": "dependency",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 1173,
+      "latency_ms": 65.154
+    },
+    {
+      "case": "pump.reversed",
+      "type": "dependency",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 1166,
+      "latency_ms": 64.363
+    },
+    {
+      "case": "pump.fabricated-edge",
+      "type": "dependency",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 1163,
+      "latency_ms": 65.007
+    },
+    {
+      "case": "pump.access",
+      "type": "access",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 1224,
+      "latency_ms": 64.491
+    },
+    {
+      "case": "pump.reopening",
+      "type": "access",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 1249,
+      "latency_ms": 64.368
+    },
+    {
+      "case": "pump.arrival-after-window",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 1164,
+      "latency_ms": 64.322
+    },
+    {
+      "case": "pump.conflicting-fixes",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 1166,
+      "latency_ms": 64.39
+    },
+    {
+      "case": "pump.positive-cycle",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 1254,
+      "latency_ms": 64.394
+    },
+    {
+      "case": "pump.false-contradiction",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 1181,
+      "latency_ms": 64.412
+    },
+    {
+      "case": "exhaustive-00",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.361
+    },
+    {
+      "case": "exhaustive-01",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.244
+    },
+    {
+      "case": "exhaustive-02",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.249
+    },
+    {
+      "case": "exhaustive-03",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.332
+    },
+    {
+      "case": "exhaustive-04",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.278
+    },
+    {
+      "case": "exhaustive-05",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.378
+    },
+    {
+      "case": "exhaustive-06",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.381
+    },
+    {
+      "case": "exhaustive-07",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.414
+    },
+    {
+      "case": "exhaustive-08",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 944,
+      "latency_ms": 64.222
+    },
+    {
+      "case": "exhaustive-09",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.562
+    },
+    {
+      "case": "exhaustive-10",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.325
+    },
+    {
+      "case": "exhaustive-11",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.303
+    },
+    {
+      "case": "exhaustive-12",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.418
+    },
+    {
+      "case": "exhaustive-13",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.364
+    },
+    {
+      "case": "exhaustive-14",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.389
+    },
+    {
+      "case": "exhaustive-15",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 944,
+      "latency_ms": 64.433
+    },
+    {
+      "case": "exhaustive-16",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.539
+    },
+    {
+      "case": "exhaustive-17",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.431
+    },
+    {
+      "case": "exhaustive-18",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.343
+    },
+    {
+      "case": "exhaustive-19",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.738
+    },
+    {
+      "case": "exhaustive-20",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.351
+    },
+    {
+      "case": "exhaustive-21",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.252
+    },
+    {
+      "case": "exhaustive-22",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.34
+    },
+    {
+      "case": "exhaustive-23",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.241
+    },
+    {
+      "case": "exhaustive-24",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.295
+    },
+    {
+      "case": "exhaustive-25",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 944,
+      "latency_ms": 64.367
+    },
+    {
+      "case": "exhaustive-26",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.264
+    },
+    {
+      "case": "exhaustive-27",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.284
+    },
+    {
+      "case": "exhaustive-28",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.324
+    },
+    {
+      "case": "exhaustive-29",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.33
+    },
+    {
+      "case": "exhaustive-30",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.506
+    },
+    {
+      "case": "exhaustive-31",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 944,
+      "latency_ms": 64.372
+    },
+    {
+      "case": "exhaustive-32",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.228
+    },
+    {
+      "case": "exhaustive-33",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 943,
+      "latency_ms": 68.583
+    },
+    {
+      "case": "exhaustive-34",
+      "type": "infeasibility",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 944,
+      "latency_ms": 64.433
+    },
+    {
+      "case": "exhaustive-35",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 943,
+      "latency_ms": 64.44
+    },
+    {
+      "case": "Atlas.v0.access.0",
+      "type": "access",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 3288,
+      "latency_ms": 64.345
+    },
+    {
+      "case": "Atlas.v0.schedule.1",
+      "type": "schedule",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 3824,
+      "latency_ms": 64.397
+    },
+    {
+      "case": "Atlas.v0.reachable.2",
+      "type": "reachable",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 3884,
+      "latency_ms": 64.66
+    },
+    {
+      "case": "Atlas.v0.dependency.3",
+      "type": "dependency",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 3478,
+      "latency_ms": 64.586
+    },
+    {
+      "case": "Atlas.v0.recovery.4",
+      "type": "recovery",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 4419,
+      "latency_ms": 64.921
+    },
+    {
+      "case": "Atlas.v0.recovery.5",
+      "type": "recovery",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 4485,
+      "latency_ms": 65.112
+    },
+    {
+      "case": "Atlas.v0.damaged-recovery",
+      "type": "recovery",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 4419,
+      "latency_ms": 64.896
+    },
+    {
+      "case": "Atlas.v1.access.0",
+      "type": "access",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 3344,
+      "latency_ms": 64.648
+    },
+    {
+      "case": "Atlas.v1.infeasibility.1",
+      "type": "infeasibility",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 3412,
+      "latency_ms": 64.521
+    },
+    {
+      "case": "Atlas.v1.reachable.2",
+      "type": "reachable",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 3888,
+      "latency_ms": 64.454
+    },
+    {
+      "case": "Atlas.v1.dependency.3",
+      "type": "dependency",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 3482,
+      "latency_ms": 64.502
+    },
+    {
+      "case": "Atlas.v1.recovery.4",
+      "type": "recovery",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 4458,
+      "latency_ms": 64.387
+    },
+    {
+      "case": "Atlas.v1.recovery.5",
+      "type": "recovery",
+      "expected": "FORMALLY_VERIFIED",
+      "status": "FORMALLY_VERIFIED",
+      "certificate_bytes": 4541,
+      "latency_ms": 64.53
+    },
+    {
+      "case": "Atlas.v1.damaged-recovery",
+      "type": "recovery",
+      "expected": "CERTIFICATE_REJECTED",
+      "status": "CERTIFICATE_REJECTED",
+      "certificate_bytes": 4458,
+      "latency_ms": 64.649
+    }
+  ]
+}

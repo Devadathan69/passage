@@ -309,6 +309,7 @@ export function Panels({
       </section>
     );
   }
+  if (section === "scenarios" && live && !recovery) return null;
   if (section === "scenarios")
     return (
       <section className="panel">

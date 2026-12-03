@@ -1,7 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { ApiError, request } from "@/lib/api/client";
@@ -32,6 +32,7 @@ export function actionError(e: unknown) {
     : "The operation could not be completed.";
 }
 export function JobProgress({ id, project }: { id: string; project: string }) {
+  const client = useQueryClient();
   const query = useQuery({
     queryKey: ["job", project, id],
     queryFn: async ({ signal }) => {
@@ -53,6 +54,12 @@ export function JobProgress({ id, project }: { id: string; project: string }) {
         ? Math.min(1000 * 2 ** Math.min(q.state.dataUpdateCount, 4), 12000)
         : false,
   });
+  const completedVersion = query.data?.status === "SUCCEEDED" ? query.data.world_version : null;
+  useEffect(() => {
+    if (completedVersion !== null) {
+      void client.invalidateQueries({ queryKey: ["formal-results", project, completedVersion] });
+    }
+  }, [client, completedVersion, project]);
   return (
     <div className="panel" role="status">
       <h3>Job {id}</h3>

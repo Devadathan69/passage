@@ -13,6 +13,7 @@ from sqlalchemy.exc import DBAPIError, TimeoutError
 from passage.contracts.analysis import (
     AnalysisBundle,
     DependencyDiscoveryInput,
+    DependencyDiscoveryResult,
     DependencyProof,
     ImpactAnalysisInput,
     RecoveryInput,
@@ -23,6 +24,7 @@ from passage.contracts.evidence import Artifact, EvidenceReference, WholeArtifac
 from passage.contracts.geometry import ObservationProposal
 from passage.contracts.snapshot import AnalysisScope, ProjectSnapshot
 from passage.contracts.world import ProjectEvent
+from passage.intelligence.verification import analysis_requests, recovery_requests
 from passage.persistence.platform import JobClaim, PlatformStore
 from passage.providers.gemini import configured_provider
 
@@ -39,6 +41,7 @@ from .commands import (
 from .errors import PassageError, unavailable
 from .inputs import ImportReviewRequired, apply_import, read_artifact, rebind_baseline
 from .queries import proof_basis, save_bundle
+from .verification import Check, check_requests, save_recovery
 from .workflow import Workflow, advance, check_version, invalid, safe_validation, with_event
 
 logger = logging.getLogger("passage.worker")
@@ -46,6 +49,7 @@ logger = logging.getLogger("passage.worker")
 
 @dataclass
 class Prepared:
+    checks: list[Check] = field(default_factory=list)
     analysis: AnalysisBundle | None = None
     snapshot: ProjectSnapshot | None = None
     event: ProjectEvent | None = None
@@ -55,6 +59,57 @@ class Prepared:
     corrected_match: tuple[UUID, UUID] | None = None
     scenario_id: UUID | None = None
     recovery: RecoveryResult | None = None
+
+
+def dependency_reviews(workflow: Workflow, snapshot: ProjectSnapshot) -> dict[UUID, str]:
+    """Resolve decisions visible in this immutable project version, keyed by modeled proof basis."""
+    events = [
+        event for event in snapshot.events
+        if event.kind == "REVIEW_DECIDED" and event.payload.get("target_type") == "DEPENDENCY"
+    ]
+    if not events:
+        return {}
+    decisions = {}
+    with workflow.sessions() as session:
+        store = PlatformStore(session)
+        for event in events:
+            target = UUID(event.payload["target_id"])
+            receipt = store.maybe_record(snapshot.project_id, "proof_review", target)
+            if receipt is None or receipt.world_version > snapshot.world_version:
+                continue
+            if basis := receipt.payload.get("basis_id"):
+                key = UUID(basis)
+            else:
+                original = store.record(snapshot.project_id, "proof", target)
+                parent = store.snapshot(snapshot.project_id, original.world_version)
+                key = proof_basis(parent, DependencyProof.model_validate(original.payload))
+            decisions[key] = receipt.payload["decision"]
+    return decisions
+
+
+def reviewed_discovery(snapshot: ProjectSnapshot, discovery: DependencyDiscoveryResult,
+                       reviews: dict[UUID, str]) -> DependencyDiscoveryResult:
+    if not reviews:
+        return discovery
+    decisions = {
+        proof.proof_id: decision for proof in discovery.proofs
+        if (decision := reviews.get(proof_basis(snapshot, proof))) is not None
+    }
+    if not decisions:
+        return discovery
+    rejected = {proof_id for proof_id, decision in decisions.items() if decision == "REJECTED"}
+    proofs = [
+        proof.model_copy(update={
+            "review_status": decisions[proof.proof_id],
+            "status": "REJECTED" if proof.proof_id in rejected else proof.status,
+        }) if proof.proof_id in decisions else proof
+        for proof in discovery.proofs
+    ]
+    relationships = [
+        edge.model_copy(update={"review_status": "APPROVED"}) if edge.proof_id in decisions else edge
+        for edge in discovery.proposed_relationships if edge.proof_id not in rejected
+    ]
+    return discovery.model_copy(update={"proofs": proofs, "proposed_relationships": relationships})
 
 
 def run_bundle(
@@ -70,56 +125,23 @@ def run_bundle(
         entity_ids=command.entity_ids if command else [],
     )
     bundle = run_analysis(snapshot, scope)
-    discovery = bundle.discovery
-    review_events = [
-        event for event in snapshot.events
-        if event.kind == "REVIEW_DECIDED" and event.payload.get("target_type") == "DEPENDENCY"
-    ]
-    if not review_events:
+    reviews = dependency_reviews(workflow, snapshot)
+    if not reviews:
         return bundle
-    with workflow.sessions() as session:
-        store = PlatformStore(session)
-        effective = snapshot.model_copy(update={"effective_at": scope.effective_at})
-        full = discover_dependencies(DependencyDiscoveryInput(
-            project_id=snapshot.project_id, world_version=snapshot.world_version, snapshot=effective,
-        )) if scope.entity_ids else discovery
-        decisions = {}
-        legacy = {}
-        for event in review_events:
-            target_id = UUID(event.payload["target_id"])
-            receipt = store.maybe_record(snapshot.project_id, "proof_review", target_id)
-            if receipt and receipt.payload.get("basis_id") is None:
-                original = store.record(snapshot.project_id, "proof", target_id)
-                parent = store.snapshot(snapshot.project_id, original.world_version)
-                legacy[proof_basis(parent, DependencyProof.model_validate(original.payload))] = event.payload["decision"]
-        for proof in full.proofs:
-            basis = proof_basis(effective, proof)
-            review = store.maybe_record(snapshot.project_id, "proof_basis_review", basis)
-            if review and review.world_version <= snapshot.world_version:
-                decisions[proof.proof_id] = review.payload["decision"]
-            elif basis in legacy:
-                decisions[proof.proof_id] = legacy[basis]
-    if not decisions:
+    effective = snapshot.model_copy(update={"effective_at": scope.effective_at})
+    full = discover_dependencies(DependencyDiscoveryInput(
+        project_id=snapshot.project_id, world_version=snapshot.world_version, snapshot=effective,
+    )) if scope.entity_ids else bundle.discovery
+    reviewed = reviewed_discovery(effective, full, reviews)
+    if reviewed is full:
         return bundle
-
-    rejected = {proof_id for proof_id, decision in decisions.items() if decision == "REJECTED"}
-    proofs = [
-        proof.model_copy(update={
-            "review_status": decisions[proof.proof_id],
-            "status": "REJECTED" if proof.proof_id in rejected else proof.status,
-        }) if proof.proof_id in decisions else proof
-        for proof in discovery.proofs
-    ]
-    relationships = [
-        edge.model_copy(update={"review_status": "APPROVED"}) if edge.proof_id in decisions else edge
-        for edge in discovery.proposed_relationships if edge.proof_id not in rejected
-    ]
+    discovery = reviewed_discovery(effective, bundle.discovery, reviews) if scope.entity_ids else reviewed
     impact = bundle.impact
     limitations = bundle.limitations
-    if rejected:
+    if any(proof.status == "REJECTED" for proof in reviewed.proofs):
         impact = analyze_impact(ImpactAnalysisInput(
             project_id=snapshot.project_id, world_version=snapshot.world_version, snapshot=effective,
-            proposed_relationships=[edge for edge in full.proposed_relationships if edge.proof_id not in rejected],
+            proposed_relationships=reviewed.proposed_relationships,
         ))
         # Keep the modeled physical findings. A rejected precedence rule cannot clear the route.
         note = "Rejected dependency proposals were excluded from scheduling. Modeled access findings still apply."
@@ -127,13 +149,27 @@ def run_bundle(
         limitations = [item for item in limitations if item not in previous_limits]
         limitations.extend([*impact.unresolved_constraints, *impact.limitations, note])
     return bundle.model_copy(update={
-        "discovery": discovery.model_copy(update={"proofs": proofs, "proposed_relationships": relationships}),
+        "discovery": discovery,
         "impact": impact,
         "limitations": limitations,
         "summary": (
-            f"{len(relationships)} proposed dependencies, {len(bundle.findings)} findings. Schedule: {impact.status}."
+            f"{len(discovery.proposed_relationships)} proposed dependencies, {len(bundle.findings)} findings. Schedule: {impact.status}."
         ),
     })
+
+
+def prepare_analysis(workflow: Workflow, snapshot: ProjectSnapshot,
+                     command: AnalysisCommand | None = None) -> Prepared:
+    result = run_bundle(workflow, snapshot, command)
+    effective = snapshot
+    if command and command.effective_at:
+        effective = snapshot.model_copy(update={"effective_at": command.effective_at})
+    requests = analysis_requests(
+        effective, result, filtered=bool(command and command.entity_ids),
+        reviewed_discovery=result.discovery,
+    )
+    checks = check_requests(requests, snapshot.project_id, snapshot.world_version, result.run_id)
+    return Prepared(analysis=result, checks=checks)
 
 
 def read_import_inputs(
@@ -257,10 +293,10 @@ def prepare_import(workflow: Workflow, claim: JobClaim, command: ImportCommand) 
         source="Registered project artifacts",
         payload=payload,
     )
-    return Prepared(
-        analysis=run_bundle(workflow, snapshot), snapshot=snapshot, event=event, artifacts=generated,
-        capture=profile, corrected_match=correction,
-    )
+    prepared = prepare_analysis(workflow, snapshot)
+    prepared.snapshot, prepared.event = snapshot, event
+    prepared.artifacts, prepared.capture, prepared.corrected_match = generated, profile, correction
+    return prepared
 
 
 def prepare_event(
@@ -301,7 +337,9 @@ def prepare_event(
         evidence_ids=command.change.evidence_ids, payload=command.change.model_dump(mode="json"),
         source="Authenticated project change",
     )
-    return Prepared(analysis=run_bundle(workflow, target), snapshot=target, event=event)
+    prepared = prepare_analysis(workflow, target)
+    prepared.snapshot, prepared.event = target, event
+    return prepared
 
 
 def prepare_job(workflow: Workflow, claim: JobClaim) -> Prepared:
@@ -322,21 +360,21 @@ def prepare_job(workflow: Workflow, claim: JobClaim) -> Prepared:
             scenarios = load_scenarios(store, job.project_id, scenario_id, command)
     if job.operation == "ANALYSIS":
         data.setdefault("expected_world_version", job.world_version)
-        return Prepared(analysis=run_bundle(workflow, snapshot, AnalysisCommand.model_validate(data)))
+        return prepare_analysis(workflow, snapshot, AnalysisCommand.model_validate(data))
     if job.operation == "PLANNING_CONTEXT":
         from .planning import apply_planning_context
 
         target, event = apply_planning_context(
             snapshot, PlanningContextCommand.model_validate(data), job.job_id,
         )
-        return Prepared(analysis=run_bundle(workflow, target), snapshot=target, event=event)
+        prepared = prepare_analysis(workflow, target)
+        prepared.snapshot, prepared.event = target, event
+        return prepared
     if job.operation == "UPDATE":
         return prepare_event(workflow, snapshot, claim, UpdateEventCommand.model_validate(data))
     if job.operation == "SCENARIO":
-        return Prepared(
-            scenario_id=scenario_id,
-            recovery=evaluate_scenarios(snapshot, scenarios, command),
-        )
+        result, checks = evaluate_scenarios(workflow, snapshot, scenarios, command, job.job_id)
+        return Prepared(scenario_id=scenario_id, recovery=result, checks=checks)
     raise invalid("This job operation is unsupported.", job.project_id)
 
 
@@ -352,20 +390,32 @@ def load_scenarios(
 
 
 def evaluate_scenarios(
-    snapshot: ProjectSnapshot, scenarios: list[RecoveryScenario], command: ScenarioRunCommand,
-    *, constraints: list[str] | None = None,
-) -> RecoveryResult:
+    workflow: Workflow, snapshot: ProjectSnapshot, scenarios: list[RecoveryScenario], command: ScenarioRunCommand,
+    analysis_id: UUID, *, constraints: list[str] | None = None,
+) -> tuple[RecoveryResult, list[Check]]:
     from passage.intelligence.recovery import evaluate_recovery
 
     actions = command.allowed_actions
-    return evaluate_recovery(RecoveryInput(
+    inputs = RecoveryInput(
         project_id=snapshot.project_id, world_version=snapshot.world_version, snapshot=snapshot,
         scenarios=scenarios, allowed_actions=actions if actions is not None else [
             "UPDATE_ETA", "RESCHEDULE_ACTIVITY",
         ],
         objective=command.objective, permitted_windows=command.permitted_windows,
         constraints=constraints or [],
-    ))
+    )
+    reviews = dependency_reviews(workflow, snapshot)
+    discoveries = {}
+
+    def apply_review(scenario_id: UUID, branch: ProjectSnapshot,
+                     discovery: DependencyDiscoveryResult) -> DependencyDiscoveryResult:
+        reviewed = reviewed_discovery(branch, discovery, reviews)
+        discoveries[scenario_id] = reviewed
+        return reviewed
+
+    result = evaluate_recovery(inputs, review_discovery=apply_review)
+    requests = recovery_requests(inputs, result, analysis_id, discoveries=discoveries)
+    return result, check_requests(requests, snapshot.project_id, snapshot.world_version, analysis_id)
 
 
 def publish(workflow: Workflow, claim: JobClaim, prepared: Prepared, started: float) -> None:
@@ -400,12 +450,11 @@ def publish(workflow: Workflow, claim: JobClaim, prepared: Prepared, started: fl
             result_id = observation.observation_id
             waiting = observation.review_status == "REVIEW_REQUIRED"
         if prepared.analysis:
-            save_bundle(store, prepared.analysis)
+            save_bundle(store, prepared.analysis, prepared.checks)
             result_id = prepared.analysis.run_id
         if prepared.recovery and prepared.scenario_id:
             result_id = job.job_id
-            store.put_record(job.project_id, job.world_version, "scenario_result", result_id,
-                             prepared.recovery.model_dump(mode="json"))
+            save_recovery(store, result_id, prepared.recovery, prepared.checks)
         store.finish(job.job_id, claim.token, result_id=result_id, waiting_for_review=waiting)
         store.audit(
             job.project_id, job.operation + ("_WAITING_FOR_REVIEW" if waiting else "_SUCCEEDED"),

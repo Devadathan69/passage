@@ -55,6 +55,25 @@ def tool_payload(result: CallToolResult) -> dict:
     return value
 
 
+async def check_formal(session, rest, prefix, analysis):
+    checks = [rest.json(f"{prefix}/verifications/{key}") for key in analysis["verification_ids"]]
+    accepted = [item for item in checks if item["status"] == "FORMALLY_VERIFIED"
+                and item["certificate_type"] in {"access", "infeasibility"}]
+    require(accepted, "The Atlas run has no accepted movement-window or schedule contradiction certificate.")
+    for result in accepted:
+        key = result["verification_id"]
+        args = {"request": {"project_id": analysis["project_id"], "world_version": analysis["world_version"],
+                            "verification_id": key}}
+        lookup = await session.call_tool("get_verification_result", args)
+        require(not lookup.isError and tool_payload(lookup) == result, "Formal result differs across transports.")
+        cert = await session.call_tool("get_formal_certificate", args)
+        require(not cert.isError and tool_payload(cert) == rest.json(f"{prefix}/verifications/{key}/certificate"),
+                "Formal certificate differs across transports.")
+        tool = "verify_dependency" if result["certificate_type"] == "access" else "verify_infeasibility"
+        replay = await session.call_tool(tool, args)
+        require(not replay.isError and tool_payload(replay) == result, "Replay differs from the stored check.")
+
+
 async def check(args: argparse.Namespace) -> None:
     project_id = str(args.project_id)
     async with connect(args.url) as session:
@@ -75,6 +94,11 @@ async def check(args: argparse.Namespace) -> None:
                 and project.get("project") is None,
                 "The MCP server did not return a scoped access error.",
             )
+            denied = await session.call_tool("get_formal_certificate", {
+                "request": {"project_id": project_id, "world_version": 1, "verification_id": project_id},
+            })
+            require(tool_payload(denied).get("code") in {"FORBIDDEN", "NOT_FOUND"},
+                    "Certificate access was not scoped to the authorized project.")
             return
         require(
             not found.isError
@@ -124,6 +148,8 @@ async def check(args: argparse.Namespace) -> None:
                 and evidence.get("proof") == rest.json(f"{prefix}/proofs/{proof_id}"),
                 "MCP and REST returned different proof evidence.",
             )
+            if args.require_formal:
+                await check_formal(session, rest, prefix, analysis)
             version = analysis["world_version"]
             snapshot = rest.json(f"{prefix}/snapshot?version={version}")
             discovered = await session.call_tool(
@@ -158,7 +184,10 @@ def main() -> None:
         "--job-id", type=UUID, help="Compare a completed analysis job and its proof."
     )
     parser.add_argument("--denied", action="store_true", help="Expect project access to be denied.")
+    parser.add_argument("--require-formal", action="store_true", help="Replay a recorded Atlas mathematical claim.")
     args = parser.parse_args()
+    if args.require_formal and not args.job_id:
+        parser.error("--require-formal requires --job-id")
     asyncio.run(asyncio.wait_for(check(args), 60))
 
 

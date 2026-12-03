@@ -3,7 +3,8 @@ name: passage
 x-backend: &backend
   image: passage-backend:${PASSAGE_RELEASE:-local}
   build:
-    context: ./backend
+    context: .
+    dockerfile: backend/Dockerfile
     args:
       PASSAGE_BACKEND_LOCK: ${PASSAGE_BACKEND_LOCK:-intelligence.lock}
   environment:

@@ -134,3 +134,7 @@ The world version is the requested published version. A pending import can creat
 Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR. Mathew owns platform, persistence, MCP and hosting. Devadathan owns frontend, IFC, capture and computational reasoning. Both review [the v1.0 contracts](docs/contracts.md) and integration changes.
 
 The [architecture](docs/architecture.md), [deployment](docs/deployment.md), [evaluation](docs/evaluation.md) and [data provenance](docs/data-provenance.md) docs describe the development boundary. The Atlas smoke workflow defaults to the disabled model provider and reports the recorded model ID when present.
+
+## Inspect a formal verification
+
+Live Atlas analyses and hypothetical recovery evaluations store Lean-checked mathematical claims with their exact constraints, source evidence and assumptions. Open a live project's **Recovery** or **Findings** view to inspect a certificate. The local demonstration accepts a recovery schedule, changes one finish by a microsecond, and checks the damaged witness again. [Build, replay, benchmark and trust model](docs/formal-verification.md)

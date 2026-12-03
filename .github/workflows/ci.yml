@@ -33,9 +33,20 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements/*.lock
       - run: python -m pip install --no-deps -r backend/requirements/dev.lock && python -m pip check
+      - name: Install the pinned Lean compiler
+        run: |
+          infra/install-lean.sh verification/lean-toolchain "$RUNNER_TEMP/lean"
+          echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
+      - name: Build verifier and audit soundness theorems
+        run: python scripts/check_lean.py
       - run: python -m ruff check --config backend/pyproject.toml backend scripts benchmarks infra
       - run: python scripts/export_contracts.py --check
       - run: python -m pytest backend/tests
+      - run: python -m benchmarks.formal_verification --output var/formal-benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: formal-verification-benchmark
+          path: var/formal-benchmark.json
 
   frontend:
     runs-on: ubuntu-latest
@@ -103,7 +114,7 @@ jobs:
           curl --fail --retry 25 --retry-all-errors --retry-delay 1 http://127.0.0.1:8000/readyz
           curl --silent --retry 25 --retry-connrefused --retry-delay 1 http://127.0.0.1:8001/mcp --output /dev/null
           python scripts/atlas_smoke.py verify "$project_id" "$job_id"
-          python scripts/mcp_smoke.py "$project_id" --job-id "$job_id" --url http://127.0.0.1:8001/mcp
+          python scripts/mcp_smoke.py "$project_id" --job-id "$job_id" --url http://127.0.0.1:8001/mcp --require-formal
           PASSAGE_ACCESS_TOKEN="$PASSAGE_STRANGER_TOKEN" python scripts/smoke.py --project "$project_id" --denied
           PASSAGE_ACCESS_TOKEN="$PASSAGE_STRANGER_TOKEN" python scripts/mcp_smoke.py "$project_id" --denied --url http://127.0.0.1:8001/mcp
           {

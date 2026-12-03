@@ -1,15 +1,19 @@
 """Evaluate bounded, isolated candidates against the same geometry and scheduling rules."""
 
+from collections.abc import Callable
 from time import monotonic
+from uuid import UUID
 
 from passage.contracts.analysis import (
     DependencyDiscoveryInput,
+    DependencyDiscoveryResult,
     ImpactAnalysisInput,
     RecoveryCandidate,
     RecoveryInput,
     RecoveryResult,
 )
 from passage.contracts.common import TimeInterval
+from passage.contracts.snapshot import ProjectSnapshot
 
 from ..proofs import discover_dependencies
 from ..spatial import plan_move
@@ -19,7 +23,11 @@ from ..temporal import analyze_impact, changed_snapshot
 from ..temporal.scheduling import DATE
 
 
-def evaluate_recovery(input: RecoveryInput) -> RecoveryResult:
+def evaluate_recovery(
+    input: RecoveryInput,
+    *,
+    review_discovery: Callable[[UUID, ProjectSnapshot, DependencyDiscoveryResult], DependencyDiscoveryResult] | None = None,
+) -> RecoveryResult:
     s = input.snapshot
     output = RecoveryResult(
         **scope(s),
@@ -72,6 +80,8 @@ def evaluate_recovery(input: RecoveryInput) -> RecoveryResult:
             if not branch.movements:
                 raise ValueError("A mapped movement is required.")
             discovery = discover_dependencies(DependencyDiscoveryInput(**scope(s), snapshot=branch))
+            if review_discovery is not None:
+                discovery = review_discovery(scenario.scenario_id, branch, discovery)
             if discovery.review_reasons:
                 raise ValueError(
                     "Dependency checks are unresolved: " + " ".join(discovery.review_reasons)

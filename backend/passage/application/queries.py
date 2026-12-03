@@ -13,6 +13,8 @@ from passage.contracts.mcp import EvidenceLookup, RootCauseTrace
 from passage.contracts.snapshot import ProjectSnapshot
 from passage.persistence.platform import PlatformStore
 
+from .verification import Check, with_matching_checks
+
 
 def missing(project_id: UUID, record: str) -> PassageError:
     return PassageError(404, "NOT_FOUND", f"{record} was not found.", project_id=project_id)
@@ -108,8 +110,13 @@ def trace_for(store: PlatformStore, project_id: UUID, finding_id: UUID) -> RootC
     )
 
 
-def save_bundle(store: PlatformStore, bundle: AnalysisBundle) -> AnalysisBundle:
-    result = store.save_analysis(bundle)
+def save_bundle(store: PlatformStore, bundle: AnalysisBundle, checks: list[Check]) -> AnalysisBundle:
+    store.get_project(bundle.project_id, lock=True)
+    stored = store.save_analysis(bundle)
+    result = with_matching_checks(store, bundle.run_id, stored, bundle, checks)
+    if result is not stored:
+        store.put_record(bundle.project_id, bundle.world_version, "analysis", bundle.run_id,
+                         result.model_dump(mode="json"), replace=True)
     store.audit(bundle.project_id, "ANALYSIS_COMPLETED", world_version=bundle.world_version,
                 duration_ms=bundle.metrics.duration_ms,
                 details={"run_id": str(bundle.run_id), "model_id": bundle.metrics.model_id})
