@@ -23,6 +23,7 @@ from passage.contracts.evidence import Artifact, EvidenceReference, WholeArtifac
 from passage.contracts.geometry import ObservationProposal
 from passage.contracts.snapshot import AnalysisScope, ProjectSnapshot
 from passage.contracts.world import ProjectEvent
+from passage.intelligence.verification import analysis_requests, recovery_requests
 from passage.persistence.platform import JobClaim, PlatformStore
 from passage.providers.gemini import configured_provider
 
@@ -39,6 +40,7 @@ from .commands import (
 from .errors import PassageError, unavailable
 from .inputs import ImportReviewRequired, apply_import, read_artifact, rebind_baseline
 from .queries import proof_basis, save_bundle
+from .verification import Check, check_requests, save_recovery
 from .workflow import Workflow, advance, check_version, invalid, safe_validation, with_event
 
 logger = logging.getLogger("passage.worker")
@@ -46,6 +48,7 @@ logger = logging.getLogger("passage.worker")
 
 @dataclass
 class Prepared:
+    checks: list[Check] = field(default_factory=list)
     analysis: AnalysisBundle | None = None
     snapshot: ProjectSnapshot | None = None
     event: ProjectEvent | None = None
@@ -134,6 +137,17 @@ def run_bundle(
             f"{len(relationships)} proposed dependencies, {len(bundle.findings)} findings. Schedule: {impact.status}."
         ),
     })
+
+
+def prepare_analysis(workflow: Workflow, snapshot: ProjectSnapshot,
+                     command: AnalysisCommand | None = None) -> Prepared:
+    result = run_bundle(workflow, snapshot, command)
+    effective = snapshot
+    if command and command.effective_at:
+        effective = snapshot.model_copy(update={"effective_at": command.effective_at})
+    requests = analysis_requests(effective, result, filtered=bool(command and command.entity_ids))
+    checks = check_requests(requests, snapshot.project_id, snapshot.world_version, result.run_id)
+    return Prepared(analysis=result, checks=checks)
 
 
 def read_import_inputs(
@@ -257,10 +271,10 @@ def prepare_import(workflow: Workflow, claim: JobClaim, command: ImportCommand) 
         source="Registered project artifacts",
         payload=payload,
     )
-    return Prepared(
-        analysis=run_bundle(workflow, snapshot), snapshot=snapshot, event=event, artifacts=generated,
-        capture=profile, corrected_match=correction,
-    )
+    prepared = prepare_analysis(workflow, snapshot)
+    prepared.snapshot, prepared.event = snapshot, event
+    prepared.artifacts, prepared.capture, prepared.corrected_match = generated, profile, correction
+    return prepared
 
 
 def prepare_event(
@@ -301,7 +315,9 @@ def prepare_event(
         evidence_ids=command.change.evidence_ids, payload=command.change.model_dump(mode="json"),
         source="Authenticated project change",
     )
-    return Prepared(analysis=run_bundle(workflow, target), snapshot=target, event=event)
+    prepared = prepare_analysis(workflow, target)
+    prepared.snapshot, prepared.event = target, event
+    return prepared
 
 
 def prepare_job(workflow: Workflow, claim: JobClaim) -> Prepared:
@@ -322,21 +338,21 @@ def prepare_job(workflow: Workflow, claim: JobClaim) -> Prepared:
             scenarios = load_scenarios(store, job.project_id, scenario_id, command)
     if job.operation == "ANALYSIS":
         data.setdefault("expected_world_version", job.world_version)
-        return Prepared(analysis=run_bundle(workflow, snapshot, AnalysisCommand.model_validate(data)))
+        return prepare_analysis(workflow, snapshot, AnalysisCommand.model_validate(data))
     if job.operation == "PLANNING_CONTEXT":
         from .planning import apply_planning_context
 
         target, event = apply_planning_context(
             snapshot, PlanningContextCommand.model_validate(data), job.job_id,
         )
-        return Prepared(analysis=run_bundle(workflow, target), snapshot=target, event=event)
+        prepared = prepare_analysis(workflow, target)
+        prepared.snapshot, prepared.event = target, event
+        return prepared
     if job.operation == "UPDATE":
         return prepare_event(workflow, snapshot, claim, UpdateEventCommand.model_validate(data))
     if job.operation == "SCENARIO":
-        return Prepared(
-            scenario_id=scenario_id,
-            recovery=evaluate_scenarios(snapshot, scenarios, command),
-        )
+        result, checks = evaluate_scenarios(snapshot, scenarios, command, job.job_id)
+        return Prepared(scenario_id=scenario_id, recovery=result, checks=checks)
     raise invalid("This job operation is unsupported.", job.project_id)
 
 
@@ -353,19 +369,22 @@ def load_scenarios(
 
 def evaluate_scenarios(
     snapshot: ProjectSnapshot, scenarios: list[RecoveryScenario], command: ScenarioRunCommand,
-    *, constraints: list[str] | None = None,
-) -> RecoveryResult:
+    analysis_id: UUID, *, constraints: list[str] | None = None,
+) -> tuple[RecoveryResult, list[Check]]:
     from passage.intelligence.recovery import evaluate_recovery
 
     actions = command.allowed_actions
-    return evaluate_recovery(RecoveryInput(
+    inputs = RecoveryInput(
         project_id=snapshot.project_id, world_version=snapshot.world_version, snapshot=snapshot,
         scenarios=scenarios, allowed_actions=actions if actions is not None else [
             "UPDATE_ETA", "RESCHEDULE_ACTIVITY",
         ],
         objective=command.objective, permitted_windows=command.permitted_windows,
         constraints=constraints or [],
-    ))
+    )
+    result = evaluate_recovery(inputs)
+    requests = recovery_requests(inputs, result, analysis_id)
+    return result, check_requests(requests, snapshot.project_id, snapshot.world_version, analysis_id)
 
 
 def publish(workflow: Workflow, claim: JobClaim, prepared: Prepared, started: float) -> None:
@@ -400,12 +419,11 @@ def publish(workflow: Workflow, claim: JobClaim, prepared: Prepared, started: fl
             result_id = observation.observation_id
             waiting = observation.review_status == "REVIEW_REQUIRED"
         if prepared.analysis:
-            save_bundle(store, prepared.analysis)
+            save_bundle(store, prepared.analysis, prepared.checks)
             result_id = prepared.analysis.run_id
         if prepared.recovery and prepared.scenario_id:
             result_id = job.job_id
-            store.put_record(job.project_id, job.world_version, "scenario_result", result_id,
-                             prepared.recovery.model_dump(mode="json"))
+            save_recovery(store, result_id, prepared.recovery, prepared.checks)
         store.finish(job.job_id, claim.token, result_id=result_id, waiting_for_review=waiting)
         store.audit(
             job.project_id, job.operation + ("_WAITING_FOR_REVIEW" if waiting else "_SUCCEEDED"),

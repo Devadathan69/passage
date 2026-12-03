@@ -59,6 +59,7 @@ export type AnalysisBundle = {
   "schema_version"?: "1.0";
   "project_id": string;
   "world_version": number;
+  "verification_ids"?: Array<string>;
   "run_id": string;
   "status": "COMPLETE" | "REVIEW_REQUIRED" | "INCONCLUSIVE" | "NOT_IMPLEMENTED";
   "summary": string;
@@ -796,6 +797,7 @@ export type RecoveryResult = {
   "schema_version"?: "1.0";
   "project_id": string;
   "world_version": number;
+  "verification_ids"?: Array<string>;
   "status": "COMPLETE" | "REVIEW_REQUIRED" | "INCONCLUSIVE" | "NOT_IMPLEMENTED";
   "solver_status"?: "OPTIMAL" | "FEASIBLE" | "INFEASIBLE" | "UNKNOWN" | null;
   "candidates"?: Array<RecoveryCandidate>;

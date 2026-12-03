@@ -269,6 +269,7 @@ class RecoveryCandidate(ProjectScoped):
 
 
 class RecoveryResult(ProjectScoped):
+    verification_ids: list[UUID] = Field(default_factory=list)
     status: ResultStatus
     solver_status: Literal["OPTIMAL", "FEASIBLE", "INFEASIBLE", "UNKNOWN"] | None = None
     candidates: list[RecoveryCandidate] = Field(default_factory=list)
@@ -284,6 +285,7 @@ class RunMetrics(Contract):
 
 
 class AnalysisBundle(ProjectScoped):
+    verification_ids: list[UUID] = Field(default_factory=list)
     run_id: UUID
     status: ResultStatus
     summary: NonEmpty

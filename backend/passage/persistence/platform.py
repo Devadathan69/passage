@@ -671,7 +671,8 @@ class PlatformStore:
         return record
 
     def list_records(
-        self, project_id: UUID, kind: str, *, world_version: int | None = None, limit: int = 100
+        self, project_id: UUID, kind: str, *, world_version: int | None = None, limit: int = 100,
+        offset: int = 0,
     ) -> list[StoredRecord]:
         current_version = self.get_project(project_id).world_version
         query = select(PlatformRecordRow).where(
@@ -684,7 +685,7 @@ class PlatformStore:
             PlatformRecordRow.world_version.desc(),
             PlatformRecordRow.recorded_at.desc(),
             PlatformRecordRow.record_id,
-        ).limit(limit)
+        ).limit(limit).offset(offset)
         return [_stored(row, current_version) for row in self.session.scalars(query)]
 
     def save_analysis(self, bundle: AnalysisBundle) -> AnalysisBundle:

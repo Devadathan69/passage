@@ -61,3 +61,7 @@ Each tool returns a typed result or an `ErrorResponse`. The SDK may put a union 
 | `simulate_change` | `ScenarioEvaluation` |
 | `optimize_recovery` | `RecoveryResult` |
 | `get_evidence` | `EvidenceLookup` |
+
+### Formal verification references
+
+Analysis and recovery responses can carry a `verification_ids` list. Earlier v1.0 records default to an empty list. Each ID resolves through the project-scoped verification API to a result and the original `passage.formal/1` envelope. Computational finding status, theorem status and human review are independent fields. [Protocol, status definitions and replay](formal-verification.md)

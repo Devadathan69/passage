@@ -21,7 +21,12 @@ from passage.application.commands import (
     ScenarioRunCommand,
 )
 from passage.application.errors import PassageError, unavailable
-from passage.application.jobs import evaluate_scenarios, load_scenarios, run_bundle
+from passage.application.jobs import (
+    evaluate_scenarios,
+    load_scenarios,
+    prepare_analysis,
+    run_bundle,
+)
 from passage.application.queries import (
     evidence_for,
     projected_snapshot,
@@ -29,6 +34,7 @@ from passage.application.queries import (
     save_bundle,
     trace_for,
 )
+from passage.application.verification import result_for, save_recovery
 from passage.application.workflow import Principal, Workflow, invalid, safe_validation
 from passage.contracts.analysis import (
     AccessWindowInput,
@@ -64,6 +70,7 @@ from passage.contracts.snapshot import ProjectSnapshot
 
 from .investigation import InvestigationResultsRequest, RecordedInvestigationResult
 from .scope import scoped_snapshot
+from .verification import register_verification
 
 logger = logging.getLogger("passage.mcp")
 T = TypeVar("T")
@@ -108,6 +115,8 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
     async def call(project_id: UUID, operation: str, run: Callable[[], T]) -> T | ErrorResponse:
         return await run_in_threadpool(invoke, project_id, operation, run)
 
+    register_verification(server, workflow, principal, call)
+
     def snapshot(project_id: UUID, version: int | None = None) -> ProjectSnapshot:
         with workflow.project(project_id, principal()) as store:
             return store.snapshot(project_id, version)
@@ -115,12 +124,12 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
     def analysis(request: AnalysisToolRequest) -> AnalysisBundle:
         with workflow.project(request.project_id, principal(), write=True) as store:
             source = store.snapshot(request.project_id, request.world_version)
-        result = run_bundle(workflow, source, AnalysisCommand(
+        prepared = prepare_analysis(workflow, source, AnalysisCommand(
             expected_world_version=source.world_version, effective_at=request.effective_at,
             entity_ids=request.entity_ids,
         ))
         with workflow.project(request.project_id, principal(), write=True) as store:
-            return save_bundle(store, result)
+            return save_bundle(store, prepared.analysis, prepared.checks)
 
     @server.tool(annotations=COMPUTE)
     async def build_twin(
@@ -341,15 +350,9 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
                       "scenarios": [item.model_dump(mode="json") for item in candidates]}
             key = json.dumps(inputs, sort_keys=True, separators=(",", ":"))
             run_id = uuid5(request.project_id, "recovery:" + key)
-            result = evaluate_scenarios(source, candidates, options, constraints=constraints)
+            result, checks = evaluate_scenarios(source, candidates, options, run_id, constraints=constraints)
             with workflow.project(request.project_id, principal(), write=True) as store:
-                store.get_project(request.project_id, lock=True)
-                if previous := store.maybe_record(request.project_id, "recovery", run_id):
-                    return RecoveryResult.model_validate(previous.payload["result"])
-                store.put_record(
-                    request.project_id, source.world_version, "recovery", run_id,
-                    {"inputs": inputs, "result": result.model_dump(mode="json")},
-                )
+                result = save_recovery(store, run_id, result, checks, inputs=inputs)
                 store.audit(request.project_id, "RECOVERY_EVALUATED", principal=principal(),
                             world_version=source.world_version, details={"run_id": str(run_id)})
             return result
@@ -383,6 +386,7 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
                 return RecordedInvestigationResult(
                     project_id=project_id, world_version=request.world_version, kind=request.kind,
                     reference_id=record.record_id, recorded_at=record.recorded_at, result=result,
+                    verifications=[result_for(store, project_id, key) for key in result.verification_ids],
                 )
         return await call(request.project_id, "GET_INVESTIGATION_RESULTS", run)
 
