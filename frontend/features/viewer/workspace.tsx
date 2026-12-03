@@ -30,6 +30,7 @@ import {
 import { EvidenceLinks, Panels, pretty, type LinkTo } from "./panels";
 import { Viewport } from "./viewport";
 import { LiveScenario } from "@/features/scenarios/live-actions";
+import { VerificationPanel } from "@/features/verification/verification-panel";
 import { decodeMeshes } from "./artifact-meshes";
 import { ReplayFile } from "./replay-file";
 
@@ -498,6 +499,9 @@ function Workspace({ section }: { section: string }) {
         />
       )}
       {section === "scenarios" && !example && <LiveScenario snapshot={s} />}
+      {!example && ["twin", "timeline", "graph", "findings", "scenarios"].includes(section) && (
+        <VerificationPanel snapshot={s} section={section} run={run} href={href} />
+      )}
       {example && (section === "scenarios" || section === "twin") && (
         <ReplayFile />
       )}
