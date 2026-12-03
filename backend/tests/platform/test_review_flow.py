@@ -422,3 +422,82 @@ def test_retries_link_checks_only_to_the_recorded_computation(atlas):
             retried = save_recovery(store, key, computed, checks, inputs=mcp_inputs)
             assert retried == incomplete and not retried.verification_ids
             assert all(store.maybe_record(pid, "formal_result", r.verification_id) is None for _, r in checks)
+
+
+def test_recovery_respects_reviewed_spatial_dependency_on_each_branch(atlas):
+    import asyncio
+
+    from mcp.shared.memory import create_connected_server_and_client_session
+
+    from benchmarks.workspace import recovery_request
+    from passage.contracts.common import TimeInterval
+    from passage.mcp.server import create_server, mcp_principal
+
+    client, workflow, pid = atlas
+    prefix = f"/api/v1/projects/{pid}"
+    _, arrival_job = import_revised_email(
+        workflow, pid, (ATLAS / "sources/supplier-eta-revised.eml").read_bytes(), 1,
+    )
+    assert arrival_job.status == "SUCCEEDED"
+    with workflow.project(pid, PRINCIPAL) as store:
+        proof, = store.analysis(pid, arrival_job.result_id).discovery.proofs
+    review(client, pid, proof.proof_id, "DEPENDENCY", "REJECTED", 2)
+    assert run_one(workflow)
+    with workflow.project(pid, PRINCIPAL) as store:
+        snapshot = store.snapshot(pid, 3)
+
+    _, _, config = atlas_model()
+    inputs = recovery_request(snapshot, config)
+    # Moving the ETA leaves the reviewed geometry intact. Moving the wall changes its basis.
+    closure = snapshot.planned_site_changes[0]
+    late = closure.effective_at + timedelta(days=1)
+    inputs.scenarios[0].changes[0].parameters = {"expected_at": late.isoformat()}
+    inputs.permitted_windows[0].window = TimeInterval(start=late, end=late + timedelta(days=1))
+    ids = []
+    for scenario in inputs.scenarios:
+        saved = client.post(f"{prefix}/scenarios", json={
+            "parent_version": 3, "changes": [c.model_dump(mode="json") for c in scenario.changes],
+        })
+        assert saved.status_code == 201, saved.text
+        ids.append(saved.json()["scenario_id"])
+    options = {
+        "permitted_windows": [w.model_dump(mode="json") for w in inputs.permitted_windows],
+        "candidate_ids": ids[1:],
+    }
+    queued = client.post(f"{prefix}/scenarios/{ids[0]}/evaluate", json={"expected_version": 3, **options})
+    assert queued.status_code == 202, queued.text
+    assert run_one(workflow)
+    job = client.get("/api/v1/jobs/" + queued.json()["job_id"]).json()
+    assert job["status"] == "SUCCEEDED", job["error"]
+    worker = client.get(f"{prefix}/scenario-results/{job['result_id']}").json()
+
+    async def via_mcp():
+        server = create_server(client.app.state.projects, client.app.state.settings)
+        token = mcp_principal.set(PRINCIPAL)
+        try:
+            async with create_connected_server_and_client_session(server) as session:
+                call = await session.call_tool("optimize_recovery", {"request": {
+                    "project_id": str(pid), "scenario_id": ids[0], "constraints": options,
+                    "allowed_actions": inputs.allowed_actions, "objective": inputs.objective,
+                }})
+                assert not call.isError
+                return call.structuredContent["result"]
+        finally:
+            mcp_principal.reset(token)
+
+    pair = (str(snapshot.movements[0].activity_id), str(closure.activity_id))
+    for output in (worker, asyncio.run(via_mcp())):
+        blocked, rescheduled = output["candidates"]
+        assert blocked["impact"]["status"] == "FEASIBLE_IN_MODEL"
+        assert blocked["motion"]["status"] == "BLOCKED_IN_MODEL"
+        assert rescheduled["status"] == "MODEL_VERIFIED"
+        results = [client.get(f"{prefix}/verifications/{key}").json() for key in output["verification_ids"]]
+        assert [r["scenario_id"] for r in results] == ids
+        assert results[0]["status"] == "INCONCLUSIVE"
+        assert all(r["certificate_type"] == "recovery" for r in results)
+        edge_sets = []
+        for record in results:
+            cert = client.get(f"{prefix}/verifications/{record['verification_id']}/certificate").json()
+            edge_sets.append({(e["source"], e["target"]) for e in cert["instance"]["edges"]})
+        assert pair not in edge_sets[0]
+        assert pair in edge_sets[1]

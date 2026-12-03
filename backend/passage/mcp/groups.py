@@ -350,7 +350,7 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
                       "scenarios": [item.model_dump(mode="json") for item in candidates]}
             key = json.dumps(inputs, sort_keys=True, separators=(",", ":"))
             run_id = uuid5(request.project_id, "recovery:" + key)
-            result, checks = evaluate_scenarios(source, candidates, options, run_id, constraints=constraints)
+            result, checks = evaluate_scenarios(workflow, source, candidates, options, run_id, constraints=constraints)
             with workflow.project(request.project_id, principal(), write=True) as store:
                 result = save_recovery(store, run_id, result, checks, inputs=inputs)
                 store.audit(request.project_id, "RECOVERY_EVALUATED", principal=principal(),

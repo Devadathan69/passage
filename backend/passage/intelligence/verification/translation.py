@@ -10,6 +10,7 @@ import networkx as nx
 from passage.contracts.analysis import (
     AnalysisBundle,
     DependencyDiscoveryInput,
+    DependencyDiscoveryResult,
     RecoveryInput,
     RecoveryResult,
 )
@@ -197,7 +198,8 @@ def contradiction_path(instance):
     for component in nx.strongly_connected_components(graph):
         if len(component) == 1 and not graph.has_edge(next(iter(component)), next(iter(component))):
             continue
-        for u in component:
+        # A retry must reproduce the witness digest across Python hash seeds.
+        for u in sorted(component):
             for v, data in graph[u].items():
                 if v in component and data["weight"] > 0:
                     return [u, *nx.shortest_path(graph, v, u)]
@@ -420,7 +422,8 @@ def analysis_requests(
 
 
 def recovery_requests(
-    inputs: RecoveryInput, result: RecoveryResult, analysis_id: UUID
+    inputs: RecoveryInput, result: RecoveryResult, analysis_id: UUID,
+    *, discoveries: dict[UUID, DependencyDiscoveryResult] | None = None,
 ) -> list[VerificationRequest]:
     from passage.intelligence.proofs import discover_dependencies
 
@@ -457,14 +460,20 @@ def recovery_requests(
                 raise ValueError("No candidate output belongs to this scenario and parent version.")
             if any(c.kind not in inputs.allowed_actions for c in scenario.changes):
                 issues.append("A scenario change falls outside the allowed actions.")
-            branch = changed_snapshot(snapshot, scenario.changes)
-            discovery = discover_dependencies(
-                DependencyDiscoveryInput(
-                    project_id=inputs.project_id,
-                    world_version=inputs.world_version,
-                    snapshot=branch,
+            if issues or candidate.status == "UNRESOLVED":
+                raise ValueError(
+                    " ".join(candidate.unresolved_requirements)
+                    or "The recovery candidate has no supported schedule to verify."
                 )
-            )
+            branch = changed_snapshot(snapshot, scenario.changes)
+            if discoveries is None:
+                discovery = discover_dependencies(DependencyDiscoveryInput(
+                    project_id=inputs.project_id, world_version=inputs.world_version, snapshot=branch,
+                ))
+            else:
+                discovery = discoveries.get(scenario.scenario_id)
+                if discovery is None or (discovery.project_id, discovery.world_version) != scope:
+                    raise ValueError("No reviewed dependency projection for this branch and version.")
             instance, schedule_sources, schedule_issues = normalize(
                 branch, discovery.proposed_relationships
             )
@@ -521,6 +530,8 @@ def recovery_requests(
             else:
                 _windows_for_schedule(branch, candidate.impact, instance, evidence)
                 certificate = {"assignments": [*_assignments(candidate.impact), *extra]}
+        except OverflowError:
+            reason = "A hypothetical schedule exceeds the representable date range."
         except (KeyError, ValueError) as exc:
             reason = str(exc)
         records.append(

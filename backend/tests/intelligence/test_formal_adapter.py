@@ -1,6 +1,9 @@
 """Boundary checks complement the Lean library's theorem and mutation tests."""
 
+import json
+import os
 import subprocess
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -231,3 +234,63 @@ def test_replay_binds_the_original_path_even_when_another_path_is_valid():
     outcome = check(other, expected_certificate_digest=original.certificate_digest)
     assert outcome.status == "CERTIFICATE_REJECTED"
     assert outcome.verified_proposition is None
+
+
+def test_unresolved_recovery_does_not_reconstruct_the_branch_or_drop_other_results():
+    from benchmarks.atlas import atlas_model
+    from benchmarks.workspace import amended_snapshot, recovery_request
+    from passage.intelligence.recovery import evaluate_recovery
+    from passage.intelligence.verification import recovery_requests
+
+    fixture, _, config = atlas_model()
+    inputs = recovery_request(amended_snapshot(fixture), config)
+    valid, invalid = inputs.scenarios
+    invalid.changes[0].parameters["start"] = "9999-12-31T23:59:59Z"
+    inputs.scenarios = [invalid, valid]
+
+    output = evaluate_recovery(inputs)
+    assert [c.status for c in output.candidates] == ["UNRESOLVED", "MODEL_VERIFIED"]
+    unresolved, supported = recovery_requests(inputs, output, RUN)
+    assert unresolved.scenario_id == invalid.scenario_id
+    assert unresolved.inconclusive_reason == " ".join(output.candidates[0].unresolved_requirements)
+    assert not unresolved.certificate
+    assert supported.scenario_id == valid.scenario_id
+    assert supported.certificate["assignments"]
+
+
+def test_exhausted_recovery_budget_does_not_restart_geometry(monkeypatch):
+    from benchmarks.atlas import atlas_model
+    from benchmarks.workspace import amended_snapshot, recovery_request
+    from passage.intelligence import proofs
+    from passage.intelligence.recovery import evaluate_recovery
+    from passage.intelligence.verification import recovery_requests
+
+    fixture, _, config = atlas_model()
+    inputs = recovery_request(amended_snapshot(fixture), config)
+    inputs.time_limit_s = 1e-9
+    result = evaluate_recovery(inputs)
+    assert all(c.status == "UNRESOLVED" for c in result.candidates)
+    monkeypatch.setattr(proofs, "discover_dependencies", lambda _: pytest.fail("Repeated geometry work"))
+    attempts = recovery_requests(inputs, result, RUN)
+    assert len(attempts) == len(inputs.scenarios)
+    assert all("budget exhausted" in r.inconclusive_reason for r in attempts)
+
+
+def test_positive_cycle_witness_is_stable_across_worker_hash_seeds():
+    instance = {
+        "activities": [activity(uid) for uid in ("c", "a", "b")],
+        "edges": [{"source": u, "target": v, "kind": "PRECEDES", "lag": 0}
+                  for u, v in (("a", "b"), ("b", "c"), ("c", "a"))],
+    }
+    script = (
+        "import json, sys\n"
+        "from passage.intelligence.verification.translation import contradiction_path\n"
+        "print(json.dumps(contradiction_path(json.load(sys.stdin))))\n"
+    )
+    for seed in ("1", "2", "3"):
+        proc = subprocess.run(
+            [sys.executable, "-c", script], cwd=Path(__file__).resolve().parents[2],
+            input=json.dumps(instance), capture_output=True, text=True, check=True,
+            env={**os.environ, "PYTHONHASHSEED": seed},
+        )
+        assert json.loads(proc.stdout) == ["a", "b", "c", "a"]
