@@ -164,7 +164,10 @@ def prepare_analysis(workflow: Workflow, snapshot: ProjectSnapshot,
     effective = snapshot
     if command and command.effective_at:
         effective = snapshot.model_copy(update={"effective_at": command.effective_at})
-    requests = analysis_requests(effective, result, filtered=bool(command and command.entity_ids))
+    requests = analysis_requests(
+        effective, result, filtered=bool(command and command.entity_ids),
+        reviewed_discovery=result.discovery,
+    )
     checks = check_requests(requests, snapshot.project_id, snapshot.world_version, result.run_id)
     return Prepared(analysis=result, checks=checks)
 

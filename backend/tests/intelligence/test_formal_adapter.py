@@ -294,3 +294,35 @@ def test_positive_cycle_witness_is_stable_across_worker_hash_seeds():
             env={**os.environ, "PYTHONHASHSEED": seed},
         )
         assert json.loads(proc.stdout) == ["a", "b", "c", "a"]
+
+
+def test_standalone_adapter_abstains_when_saved_dependency_decisions_need_resolution():
+    from benchmarks.atlas import atlas_model
+    from benchmarks.workspace import amended_snapshot, recovery_request
+    from passage.contracts.snapshot import AnalysisScope
+    from passage.intelligence.pipeline import run_analysis
+    from passage.intelligence.recovery import evaluate_recovery
+    from passage.intelligence.support import scope
+    from passage.intelligence.verification import analysis_requests, recovery_requests
+
+    fixture, _, config = atlas_model()
+    snapshot = amended_snapshot(fixture)
+    analysis = run_analysis(snapshot, AnalysisScope(**scope(snapshot), effective_at=snapshot.effective_at))
+    review = snapshot.events[-1].model_copy(update={
+        "event_id": uuid4(), "kind": "REVIEW_DECIDED", "sequence": 2, "idempotency_key": "review",
+        "payload": {"target_type": "DEPENDENCY", "decision": "REJECTED",
+                    "target_id": str(analysis.discovery.proofs[0].proof_id)},
+    })
+    snapshot.events.append(review)
+    analysis = run_analysis(snapshot, AnalysisScope(**scope(snapshot), effective_at=snapshot.effective_at))
+    inputs = recovery_request(snapshot, config)
+    candidates = evaluate_recovery(inputs)
+    attempts = [*analysis_requests(snapshot, analysis), *recovery_requests(inputs, candidates, RUN)]
+    assert len(attempts) == 1 + len(inputs.scenarios)
+    for attempt in attempts:
+        assert "reviewed" in attempt.inconclusive_reason
+        assert not attempt.certificate
+        result = verify(attempt, project_id=snapshot.project_id, world_version=snapshot.world_version,
+                        analysis_id=attempt.analysis_id, scenario_id=attempt.scenario_id,
+                        expected_input_digest=attempt.input_digest)
+        assert result.status == "INCONCLUSIVE"

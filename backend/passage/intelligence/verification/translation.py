@@ -254,8 +254,16 @@ def _matches_spatial_basis(snapshot, edge, proof):
     )
 
 
+def _needs_reviewed_projection(snapshot: ProjectSnapshot) -> bool:
+    return any(
+        e.kind == "REVIEW_DECIDED" and e.payload.get("target_type") == "DEPENDENCY"
+        for e in snapshot.events
+    )
+
+
 def analysis_requests(
-    snapshot: ProjectSnapshot, bundle: AnalysisBundle, *, filtered: bool = False
+    snapshot: ProjectSnapshot, bundle: AnalysisBundle, *, filtered: bool = False,
+    reviewed_discovery: DependencyDiscoveryResult | None = None,
 ) -> list[VerificationRequest]:
     if (bundle.project_id, bundle.world_version) != (snapshot.project_id, snapshot.world_version):
         raise ValueError("Analysis and verification snapshot scopes differ.")
@@ -266,7 +274,14 @@ def analysis_requests(
         source_digest=digest(snapshot.model_dump(mode="json")),
         assumptions=MODEL_ASSUMPTIONS,
     )
-    discovery, impact = bundle.discovery, bundle.impact
+    if reviewed_discovery is None and _needs_reviewed_projection(snapshot):
+        return [make_request(
+            **common, certificate_type="schedule", certificate={},
+            instance={"activities": [], "edges": []},
+            inconclusive_reason="Dependency review decisions require a reviewed analysis projection.",
+        )]
+    discovery = reviewed_discovery if reviewed_discovery is not None else bundle.discovery
+    impact = bundle.impact
     proposals = discovery.proposed_relationships if discovery else []
     try:
         instance, evidence, issues = normalize(snapshot, proposals)
@@ -432,6 +447,7 @@ def recovery_requests(
     if scope != (result.project_id, result.world_version):
         raise ValueError("Recovery output and input scopes differ.")
     candidates = {c.scenario_id: c for c in result.candidates}
+    missing_reviews = discoveries is None and _needs_reviewed_projection(snapshot)
     records = []
     for scenario in inputs.scenarios:
         candidate = candidates.get(scenario.scenario_id)
@@ -465,6 +481,8 @@ def recovery_requests(
                     " ".join(candidate.unresolved_requirements)
                     or "The recovery candidate has no supported schedule to verify."
                 )
+            if missing_reviews:
+                raise ValueError("Dependency review decisions require a reviewed branch projection.")
             branch = changed_snapshot(snapshot, scenario.changes)
             if discoveries is None:
                 discovery = discover_dependencies(DependencyDiscoveryInput(
