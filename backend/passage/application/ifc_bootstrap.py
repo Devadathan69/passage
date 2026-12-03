@@ -44,8 +44,12 @@ def inspect_registered_ifc(
     sha256: str,
     size_bytes: int,
     storey_global_id: str | None,
+    *,
+    source_path: Path | None = None,
 ) -> IfcPreflight:
     request = {"sha256": sha256, "size_bytes": size_bytes, "storey_global_id": storey_global_id}
+    if source_path is not None:
+        request["source_path"] = str(source_path.resolve())
     (root / "preflight.json").write_text(json.dumps(request), encoding="utf-8")
     run_parser("ifc_preflight", root)
     return IfcPreflight.model_validate_json((root / "result.json").read_bytes())

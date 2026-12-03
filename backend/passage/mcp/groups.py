@@ -9,7 +9,7 @@ from uuid import UUID, uuid5
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
-from pydantic import JsonValue, ValidationError
+from pydantic import Field, JsonValue, ValidationError
 from sqlalchemy.exc import DBAPIError, TimeoutError
 from starlette.concurrency import run_in_threadpool
 
@@ -20,6 +20,7 @@ from passage.application.commands import (
     ImportCommand,
     ScenarioRunCommand,
 )
+from passage.application.datasets import DatasetImport, graph_slice, queue_dataset
 from passage.application.errors import PassageError, unavailable
 from passage.application.jobs import evaluate_scenarios, load_scenarios, run_bundle
 from passage.application.queries import (
@@ -40,7 +41,7 @@ from passage.contracts.analysis import (
     RecoveryResult,
     RecoveryScenario,
 )
-from passage.contracts.common import ErrorResponse, WorldVersion
+from passage.contracts.common import ErrorResponse, Versioned, WorldVersion
 from passage.contracts.geometry import MotionPlanningResult
 from passage.contracts.jobs import JobStatus
 from passage.contracts.mcp import (
@@ -69,6 +70,15 @@ logger = logging.getLogger("passage.mcp")
 T = TypeVar("T")
 READ = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 COMPUTE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
+
+
+class DatasetGraphRequest(Versioned):
+    project_id: UUID
+    dataset_id: UUID
+    source_id: UUID
+    query: str = Field(default="", max_length=200)
+    node_id: str | None = Field(default=None, max_length=200)
+    limit: int = Field(default=50, ge=1, le=200)
 
 
 def movement(snapshot: ProjectSnapshot, equipment_id: UUID):
@@ -145,6 +155,20 @@ def register_tools(server: FastMCP, workflow: Workflow, principal: Callable[[], 
                 document_roles=document_roles or {},
             ))
         return await call(request.project_id, "BUILD_TWIN", run)
+
+    @server.tool(annotations=COMPUTE)
+    async def import_dataset(project_id: UUID, request: DatasetImport) -> JobStatus | ErrorResponse:
+        """Classify registered files and queue evidence, model and graph builds for a dataset."""
+        return await call(project_id, "IMPORT_DATASET", lambda: queue_dataset(workflow, project_id, principal(), request))
+
+    @server.tool(annotations=READ)
+    async def get_dataset_graph(request: DatasetGraphRequest) -> dict | ErrorResponse:
+        """Read a source graph slice with original relationship locators and candidate cross-file links."""
+        def run() -> dict:
+            with workflow.project(request.project_id, principal()) as store:
+                return graph_slice(store, request.project_id, request.dataset_id, request.source_id,
+                                   request.query, request.node_id, request.limit)
+        return await call(request.project_id, "GET_DATASET_GRAPH", run)
 
     @server.tool(annotations=READ)
     async def query_twin_at_time(request: QueryTwinRequest) -> ProjectSnapshot | ErrorResponse:

@@ -1,19 +1,20 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: dark;
-  --background: #0d141c;
-  --foreground: #edf3f7;
-  --card: #15212b;
-  --card-foreground: #edf3f7;
-  --muted: #202e3b;
-  --muted-foreground: #a6b8c4;
-  --primary: #6be0cb;
-  --primary-foreground: #092825;
-  --border: #2d4050;
-  --ring: #6be0cb;
-  --warning: #f3c889;
-  --destructive: #ffa19b;
+  color-scheme: light;
+  --background: #f3f6f4;
+  --foreground: #20302f;
+  --card: #ffffff;
+  --card-foreground: #20302f;
+  --muted: #e9efec;
+  --muted-foreground: #4c6561;
+  --primary: #09685e;
+  --primary-foreground: #f5fffb;
+  --border: #cedbd5;
+  --ring: #09685e;
+  --warning: #8a530d;
+  --destructive: #a4353b;
+  --inspector: #f7faf8;
   --radius: 0.65rem;
 }
 
@@ -50,7 +51,7 @@ body {
 .eyebrow { color:var(--primary); font:600 .7rem/1.5 ui-monospace,monospace; letter-spacing:.07em; margin-bottom:.4rem; }
 .muted, .panel small, .record-link small { color:var(--muted-foreground); }
 .panel, .atlas-entry { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:clamp(1rem,2vw,1.4rem); min-width:0; }
-.atlas-entry { background:linear-gradient(115deg,#183c3e,#15232d 70%); }
+
 .panel h2, .atlas-entry h2 { display:flex; align-items:center; gap:.5rem; font-size:1.08rem; font-weight:650; }
 .panel h3 { font-size:1rem; font-weight:600; margin-top:.85rem; }
 .panel p, .atlas-entry p:not(.eyebrow) { margin:.65rem 0; font-size:.9rem; line-height:1.65; }
@@ -65,12 +66,12 @@ body {
 .source-link { color:var(--primary); font-size:.8rem; padding:.3rem 0; text-decoration:underline; text-underline-offset:.21rem; }
 .workspace-columns { display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; align-items:start; }
 @media(min-width:1120px){.workspace-columns { grid-template-columns:minmax(0,1.8fr) minmax(15rem,1fr); }}
-.model-stage { background:#14242e; border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
-.model-canvas { height:clamp(18rem,42vh,33rem); position:relative; }
+.model-stage { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+.model-canvas { --foreground:#eaf3f2; --muted-foreground:#c1d4d2; background:#14242e; color:var(--foreground); height:clamp(18rem,42vh,33rem); position:relative; }
 .stage-legend { display:flex; flex-wrap:wrap; gap:.8rem; border-top:1px solid var(--border); padding:.65rem .9rem; color:var(--muted-foreground); font-size:.71rem; }
 .stage-legend span { display:flex; align-items:center; gap:.3rem; }
-.swatch { width:.55rem; height:.55rem; background:#aab9be; border-radius:2px; }
-.swatch.equipment { background:#50caba; }.swatch.route { height:2px; background:#81eedb; }
+.swatch { width:.55rem; height:.55rem; background:#647d83; border-radius:2px; }
+.swatch.equipment { background:#188378; }.swatch.route { height:2px; background:#11786d; }
 .inspector > * + * { margin-top:1rem; }.inspector dt { font-size:.75rem; color:var(--muted-foreground); margin-top:.6rem; }
 .inspector dd,.mono,pre,code { font-family:ui-monospace,monospace; font-size:.8rem; }
 .data-row,.record-link,.finding { padding:.75rem 0; border-bottom:1px solid var(--border); }
@@ -79,3 +80,19 @@ body {
 .panel pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:24rem; overflow:auto; padding:.8rem; background:var(--background); margin:.8rem 0; line-height:1.6; }
 .panel details summary { cursor:pointer; font-size:.82rem; }.panel button[aria-pressed=true],.model-stage button[aria-pressed=true] { border-color:var(--primary);color:var(--primary); }
 a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible { outline:2px solid var(--primary);outline-offset:2px; }
+
+#main:has(.dataset-workspace) { max-width: 104rem; }
+.dataset-model-layout { display: grid; min-width: 0; }
+.dataset-model-inspector { background: var(--inspector); border-top: 1px solid var(--border); }
+@media (min-width: 1280px) {
+  .dataset-model-layout { grid-template-columns: minmax(0, 1fr) 15rem; }
+  .dataset-model-inspector { border-top: 0; border-left: 1px solid var(--border); }
+}
+@media (min-width: 1536px) {
+  .dataset-model-layout { grid-template-columns: minmax(0, 1fr) 17rem; }
+}
+.dataset-shell progress { display: block; margin-top: .3rem; height: .4rem; }
+.dataset-shell button[aria-current="true"] { box-shadow: inset 2px 0 var(--primary); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; }
+}

@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     mcp_stdio_token: SecretStr = SecretStr("")
     allow_local_project_access: bool = False
     artifact_root: Path = ROOT / "var" / "artifacts"
+    artifact_max_bytes: int = Field(default=0, ge=0)
     allowed_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     public_app_url: str = "http://localhost:3000"
     model_provider: Literal["disabled", "gemini"] = "disabled"

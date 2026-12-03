@@ -16,6 +16,10 @@ const baseUrl = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000"
 ).replace(/\/+$/, "");
 
+export function apiUrl(path: string) {
+  return `${baseUrl}${path}`;
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -31,12 +35,12 @@ export async function request<T>(
   schema: ZodType<T>,
   signal?: AbortSignal,
   init: RequestInit = {},
-  timeoutMs = 8_000,
+  timeoutMs: number | null = 8_000,
 ): Promise<T> {
-  const timeout = AbortSignal.timeout(timeoutMs);
-  const response = await fetch(`${baseUrl}${path}`, {
+  const timeout = timeoutMs === null ? undefined : AbortSignal.timeout(timeoutMs);
+  const response = await fetch(apiUrl(path), {
     ...init,
-    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    signal: signal && timeout ? AbortSignal.any([signal, timeout]) : signal ?? timeout,
     headers: { Accept: "application/json", ...init.headers },
     cache: "no-store",
   });

@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ClipboardList,
   FileSearch,
+  FolderOpen,
   GitFork,
   LayoutDashboard,
   Network,
@@ -95,5 +96,6 @@ export function workspaceSection(slug: (typeof sections)[number]["slug"]) {
 
 export const navigation = [
   projectOverview,
+  { href: "/datasets", label: "Datasets", icon: FolderOpen },
   ...sections.map(({ slug, label, icon }) => ({ href: `/${slug}`, label, icon })),
 ];

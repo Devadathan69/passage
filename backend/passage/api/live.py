@@ -1,15 +1,20 @@
 """Transport for uploaded inputs, durable jobs and recorded reasoning results."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore
-from typing import Annotated, Literal
+from typing import Annotated, BinaryIO, Literal
 from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from pydantic import ValidationError
+from python_multipart.exceptions import MultipartParseError
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
+from starlette.responses import FileResponse
 
 from passage.application.commands import (
     AnalysisCommand,
@@ -22,8 +27,8 @@ from passage.application.commands import (
     ScenarioRunCommand,
     UpdateEventCommand,
 )
-from passage.application.errors import PassageError
-from passage.application.ifc_bootstrap import IfcPreflight, discover_ifc
+from passage.application.errors import PassageError, unavailable
+from passage.application.ifc_bootstrap import IfcPreflight, inspect_registered_ifc
 from passage.application.queries import (
     evidence_for,
     missing,
@@ -60,9 +65,9 @@ router = APIRouter(prefix="/api/v1", responses={
     404: {"model": ErrorResponse}, 409: {"model": ErrorResponse},
     422: {"model": ErrorResponse}, 503: {"model": ErrorResponse},
 })
-MAX_UPLOAD = 24 * 1024 * 1024
 IFC_PREFLIGHT_SLOT = BoundedSemaphore(1)
-ArtifactKind = Literal["IFC", "DOCUMENT", "SCHEDULE", "EMAIL", "PHOTO"]
+ArtifactKind = Literal["IFC", "DOCUMENT", "SCHEDULE", "EMAIL", "PHOTO", "SOURCE"]
+ARTIFACT_KINDS = {"IFC", "DOCUMENT", "SCHEDULE", "EMAIL", "PHOTO", "SOURCE"}
 IdempotencyKey = Annotated[str | None, Header(max_length=128)]
 Version = Annotated[WorldVersion | None, Query()]
 
@@ -74,12 +79,33 @@ def get_workflow(request: Request) -> Workflow:
 Live = Annotated[Workflow, Depends(get_workflow)]
 
 
-async def bounded_body(request: Request, limit: int) -> AsyncIterator[bytes]:
+class UploadTooLarge(MultiPartException):
+    def __init__(self) -> None:
+        super().__init__("Upload exceeds the configured size limit.")
+
+
+class ArtifactMultipartParser(MultiPartParser):
+    def __init__(
+        self, request: Request, stream: AsyncGenerator[bytes, None], file: BinaryIO,
+    ) -> None:
+        super().__init__(request.headers, stream, max_files=1, max_fields=1, max_part_size=1024)
+        self.file = file
+
+    def on_headers_finished(self) -> None:
+        super().on_headers_finished()
+        upload = self._current_part.file
+        if upload is not None:
+            # Use artifact storage for the spool instead of the OS temporary volume.
+            upload.file.close()
+            upload.file = self.file
+
+
+async def bounded_body(request: Request, limit: int) -> AsyncGenerator[bytes, None]:
     received = 0
     async for part in request.stream():
         received += len(part)
-        if received > limit:
-            raise MultiPartException("Upload exceeds the size limit.")
+        if limit and received > limit:
+            raise UploadTooLarge()
         yield part
 
 
@@ -89,7 +115,7 @@ async def bounded_body(request: Request, limit: int) -> AsyncIterator[bytes]:
     openapi_extra={"requestBody": {"required": True, "content": {
         "application/octet-stream": {"schema": {"type": "string", "format": "binary"}},
         "multipart/form-data": {"schema": {
-            "type": "object", "required": ["file", "kind"], "properties": {
+            "type": "object", "required": ["file"], "properties": {
                 "file": {"type": "string", "format": "binary"}, "kind": {"type": "string"},
             },
         }},
@@ -99,42 +125,43 @@ async def upload(
     project_id: UUID, request: Request, response: Response, live: Live, principal: Principal,
     kind: ArtifactKind | None = None, filename: str | None = None,
 ) -> Artifact:
-    from starlette.concurrency import run_in_threadpool
-
     def ensure_access() -> None:
         with live.project(project_id, principal, write=True):
             pass
 
     await run_in_threadpool(ensure_access)
+    max_bytes = live.settings.artifact_max_bytes
+    multipart = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     try:
-        if request.headers.get("content-type", "").split(";", 1)[0] == "multipart/form-data":
-            parser = MultiPartParser(
-                request.headers, bounded_body(request, MAX_UPLOAD + 64 * 1024), max_files=1,
-                max_fields=1, max_part_size=1024,
-            )
-            form = await parser.parse()
-            try:
+        with await run_in_threadpool(live.storage.temporary_upload) as stream:
+            if multipart == "multipart/form-data":
+                body_limit = max_bytes + 64 * 1024 if max_bytes else 0
+                parser = ArtifactMultipartParser(request, bounded_body(request, body_limit), stream)
+                form = await parser.parse()
                 upload_file = form.get("file")
                 if not isinstance(upload_file, UploadFile):
                     raise invalid("Supply one file for the artifact.", project_id)
-                kind, filename = form.get("kind"), upload_file.filename
-                content = await upload_file.read(MAX_UPLOAD + 1)
-            finally:
-                await form.close()
-        else:
-            data = bytearray()
-            async for part in bounded_body(request, MAX_UPLOAD):
-                data.extend(part)
-            content = bytes(data)
-    except MultiPartException as exc:
-        if exc.message == "Upload exceeds the size limit.":
-            raise PassageError(413, "VALIDATION_ERROR", exc.message, project_id=project_id) from None
+                kind, filename = form.get("kind", kind), upload_file.filename
+                if max_bytes and (upload_file.size or 0) > max_bytes:
+                    raise UploadTooLarge()
+            else:
+                if not filename:
+                    raise invalid("Supply a filename for the artifact.", project_id)
+                async for part in bounded_body(request, max_bytes):
+                    await run_in_threadpool(stream.write, part)
+            if not filename or (kind is not None and (
+                not isinstance(kind, str) or kind not in ARTIFACT_KINDS
+            )):
+                raise invalid("Supply a filename and a valid artifact kind.", project_id)
+            artifact = await run_in_threadpool(
+                live.upload_stream, project_id, principal, kind, filename, stream,
+            )
+    except UploadTooLarge as exc:
+        raise PassageError(413, "VALIDATION_ERROR", exc.message, project_id=project_id) from None
+    except (MultiPartException, MultipartParseError):
         raise invalid("The artifact upload is invalid.", project_id) from None
-    if not isinstance(kind, str) or kind not in {"IFC", "DOCUMENT", "SCHEDULE", "EMAIL", "PHOTO"} or not filename:
-        raise invalid("Supply a supported artifact kind and a filename.", project_id)
-    if len(content) > MAX_UPLOAD:
-        raise PassageError(413, "VALIDATION_ERROR", "Upload exceeds the size limit.", project_id=project_id)
-    artifact = await run_in_threadpool(live.upload, project_id, principal, kind, filename, content)
+    except OSError as exc:
+        raise unavailable() from exc
     response.headers["Location"] = f"/api/v1/projects/{project_id}/artifacts/{artifact.artifact_id}"
     return artifact
 
@@ -164,11 +191,18 @@ def ifc_preflight(
             project_id=project_id,
         )
     try:
-        from passage.application.inputs import read_artifact
-
-        return discover_ifc(read_artifact(live.storage, artifact), storey_global_id=storey_global_id)
+        path = live.storage.path_for(artifact.sha256)
+        if not path.is_file():
+            raise unavailable()
+        with TemporaryDirectory() as directory:
+            return inspect_registered_ifc(
+                Path(directory), artifact.sha256, artifact.size_bytes, storey_global_id,
+                source_path=path,
+            )
     except ValueError:
         raise invalid("The model could not be inspected within the supported IFC limits.", project_id) from None
+    except OSError as exc:
+        raise unavailable() from exc
     finally:
         IFC_PREFLIGHT_SLOT.release()
 
@@ -185,8 +219,8 @@ def list_project_jobs(
 
 @router.get("/projects/{project_id}/artifacts/{artifact_id}", tags=["artifacts"], response_class=Response)
 def download(project_id: UUID, artifact_id: UUID, live: Live, principal: Principal) -> Response:
-    artifact, data = live.download(project_id, principal, artifact_id)
-    return Response(data, media_type=artifact.mime_type, headers={
+    artifact, path = live.download(project_id, principal, artifact_id)
+    return FileResponse(path, media_type=artifact.mime_type, headers={
         "Content-Disposition": "attachment; filename*=UTF-8''" + quote(artifact.file_name, safe=""),
         "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
     })

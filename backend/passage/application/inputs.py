@@ -8,9 +8,11 @@ import json
 import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from io import BytesIO
+from os import link
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, BinaryIO
 from uuid import UUID, uuid4, uuid5
 
 from pydantic import Field
@@ -50,10 +52,11 @@ from passage.ingestion.identity import AssetReferences
 from passage.ingestion.native import run_parser
 from passage.providers import ProviderStatus, ProviderUsage, StructuredExtractionProvider
 from passage.storage.local import LocalArtifactStore
-from passage.storage.validation import MAX_UPLOAD_BYTES, validate_artifact
+from passage.storage.validation import infer_upload_kind, validate_artifact_stream
 
 RESOLVED = {"EXACT_MATCH", "HUMAN_REVIEWED"}
 DOCUMENT_TYPES = {"text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+MAX_IN_MEMORY_ARTIFACT_BYTES = 32 * 1024 * 1024
 
 
 class ImportReviewRequired(PassageError):
@@ -112,8 +115,36 @@ def register_bytes(
     source: str = "upload",
     derived_from_artifact_id: UUID | None = None,
 ) -> Artifact:
+    return register_stream(
+        storage, project_id=project_id, world_version=world_version, kind=kind, filename=filename,
+        stream=BytesIO(content), synthetic=synthetic, source=source,
+        derived_from_artifact_id=derived_from_artifact_id,
+    )
+
+
+def register_stream(
+    storage: LocalArtifactStore,
+    *,
+    project_id: UUID,
+    world_version: int,
+    kind: str | None,
+    filename: str,
+    stream: BinaryIO,
+    synthetic: bool,
+    source: str = "upload",
+    derived_from_artifact_id: UUID | None = None,
+) -> Artifact:
+    selected_kind = kind or infer_upload_kind(filename)
     try:
-        mime_type = validate_artifact(filename, kind, content)
+        try:
+            mime_type = validate_artifact_stream(filename, selected_kind, stream)
+        except ValueError:
+            if kind is not None or selected_kind == "SOURCE":
+                raise
+            selected_kind = "SOURCE"
+            mime_type = validate_artifact_stream(filename, selected_kind, stream)
+        stream.seek(0)
+        digest, size_bytes = storage.put_stream(stream)
     except UnicodeError as error:
         raise PassageError(
             422,
@@ -128,19 +159,17 @@ def register_bytes(
             str(error),
             project_id=project_id,
         ) from error
-    try:
-        digest = storage.put(content)
     except OSError as error:
         raise unavailable() from error
     return Artifact(
         project_id=project_id,
         world_version=world_version,
         artifact_id=uuid4(),
-        kind=kind,
+        kind=selected_kind,
         file_name=filename,
         sha256=digest,
         mime_type=mime_type,
-        size_bytes=len(content),
+        size_bytes=size_bytes,
         source=source,
         revision=1,
         uploaded_at=datetime.now(UTC),
@@ -150,10 +179,20 @@ def register_bytes(
 
 
 def read_artifact(storage: LocalArtifactStore, artifact: Artifact) -> bytes:
+    if artifact.size_bytes > MAX_IN_MEMORY_ARTIFACT_BYTES:
+        raise PassageError(
+            422, "VALIDATION_ERROR", "The source exceeds the supported in-memory parser size.",
+            project_id=artifact.project_id,
+        )
     try:
-        if artifact.size_bytes > MAX_UPLOAD_BYTES:
-            raise ValueError("Registered artifact exceeds the supported size.")
         return storage.read_verified(artifact.sha256, artifact.size_bytes)
+    except (OSError, ValueError) as error:
+        raise unavailable() from error
+
+
+def verified_artifact_path(storage: LocalArtifactStore, artifact: Artifact) -> Path:
+    try:
+        return storage.verified_path(artifact.sha256, artifact.size_bytes)
     except (OSError, ValueError) as error:
         raise unavailable() from error
 
@@ -161,7 +200,7 @@ def read_artifact(storage: LocalArtifactStore, artifact: Artifact) -> bytes:
 def apply_import(
     snapshot: ProjectSnapshot,
     artifact: Artifact,
-    content: bytes,
+    content: bytes | None,
     options: dict[str, Any] | None = None,
     *,
     role: DocumentRole | None = None,
@@ -174,7 +213,7 @@ def apply_import(
         or artifact.world_version > snapshot.world_version
     ):
         raise PassageError(404, "NOT_FOUND", "No such artifact in this project.")
-    if (
+    if content is not None and (
         len(content) != artifact.size_bytes
         or hashlib.sha256(content).hexdigest() != artifact.sha256
     ):
@@ -194,8 +233,14 @@ def apply_import(
                     draft, artifact, content, IfcOptions.model_validate(options or {}), storage
                 ),
             )
-        elif role == "EVIDENCE":
+        elif role == "EVIDENCE" or (role is None and artifact.kind == "SOURCE"):
+            if content is None:
+                if storage is None:
+                    raise unavailable()
+                verified_artifact_path(storage, artifact)
             _attach_evidence(draft, _evidence(draft, artifact, "registered_source", WholeArtifact()))
+        elif content is None:
+            raise unavailable()
         elif role in {"PROCUREMENT", "SCHEDULE", "DATASHEET", "CONNECTIVITY"}:
             from passage.application.document_inputs import apply_document
 
@@ -361,16 +406,24 @@ def _attach_evidence(snapshot: ProjectSnapshot, evidence: EvidenceReference) -> 
 def _apply_ifc(
     snapshot: ProjectSnapshot,
     artifact: Artifact,
-    content: bytes,
+    content: bytes | None,
     options: IfcOptions,
     storage: LocalArtifactStore,
 ) -> Artifact:
-    with TemporaryDirectory() as directory:
-        root = Path(directory)
+    storage.initialize()
+    with TemporaryDirectory(dir=storage.root) as directory:
+        root = Path(directory).resolve()
         path = root / "source.ifc"
-        path.write_bytes(content)
+        if content is None:
+            stored_path = storage.path_for(artifact.sha256)
+            if not stored_path.is_file():
+                raise unavailable()
+            link(stored_path, path)
+        else:
+            path.write_bytes(content)
         preflight = inspect_registered_ifc(
             root, artifact.sha256, artifact.size_bytes, options.storey_global_id,
+            source_path=path,
         )
         if preflight.review_reasons:
             raise ImportReviewRequired(
@@ -416,22 +469,22 @@ def _apply_ifc(
                 "for a declared mapped import.",
                 evidence=result.evidence,
             )
-        content = model_path.read_bytes()
+        with model_path.open("rb") as model:
+            glb = register_stream(
+                storage,
+                project_id=snapshot.project_id,
+                world_version=snapshot.world_version,
+                kind="GLB",
+                filename=f"{artifact.artifact_id}.glb",
+                stream=model,
+                synthetic=artifact.synthetic,
+                source="IFC mesh conversion",
+                derived_from_artifact_id=artifact.artifact_id,
+            )
     limitations = list(dict.fromkeys([
         *(discovery_limits if not mapped_coverage else []), *result.limitations,
     ]))
     record_ifc_source(snapshot, artifact, preflight, bindings, limitations)
-    glb = register_bytes(
-        storage,
-        project_id=snapshot.project_id,
-        world_version=snapshot.world_version,
-        kind="GLB",
-        filename=f"{artifact.artifact_id}.glb",
-        content=content,
-        synthetic=artifact.synthetic,
-        source="IFC mesh conversion",
-        derived_from_artifact_id=artifact.artifact_id,
-    )
     _attach(snapshot, glb)
     snapshot.geometry = result.manifest.model_copy(update={"model_artifact_id": glb.artifact_id})
     for ref in result.evidence:

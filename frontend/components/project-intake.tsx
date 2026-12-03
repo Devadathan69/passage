@@ -8,7 +8,7 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { actionError } from "@/features/scenarios/live-actions";
-import { artifactBytes, request } from "@/lib/api/client";
+import { apiUrl, request } from "@/lib/api/client";
 import { errorSchema, projectSchema } from "@/lib/api/schemas";
 import { useProjectSelection } from "@/lib/project-selection";
 
@@ -100,18 +100,6 @@ function ImportJob({ item, path, project, version, sources }: {
   sources: z.infer<typeof artifact>[];
 }) {
   const queryClient = useQueryClient();
-  const download = useMutation({
-    mutationFn: async (id: string) => {
-      const source = sources.find((candidate) => candidate.artifact_id === id);
-      const bytes = await artifactBytes(project, id);
-      const url = URL.createObjectURL(new Blob([bytes], { type: source?.mime_type }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = source?.file_name ?? id;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    },
-  });
   const hasMatch = item.result_id && ["WAITING_FOR_REVIEW", "FAILED_FINAL"].includes(item.status);
   const matchKey = ["import-review", project, item.result_id];
   const match = useQuery({
@@ -156,10 +144,9 @@ function ImportJob({ item, path, project, version, sources }: {
           {match.data.candidate_entity_ids.length > 0 && (
             <p className="break-all">Candidate IDs {match.data.candidate_entity_ids.join(", ")}</p>
           )}
-          <Button disabled={download.isPending} onClick={() => download.mutate(match.data.artifact_id)}>
+          <a className="source-link" href={apiUrl(`${path}/artifacts/${match.data.artifact_id}`)}>
             Download original source
-          </Button>
-          {download.isError && <p role="alert">{actionError(download.error)}</p>}
+          </a>
           {match.data.review_status === "REVIEW_REQUIRED" && (
             <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(event) => {
               event.preventDefault();
@@ -253,7 +240,7 @@ export function ProjectIntake({ project, version }: { project: string; version: 
         : formats[intent][1];
       form.set("file", file);
       form.set("kind", kind);
-      return request(`${path}/artifacts`, artifact, undefined, { method: "POST", body: form }, 90_000);
+      return request(`${path}/artifacts`, artifact, undefined, { method: "POST", body: form }, null);
     },
     onSuccess: (data, { intent }) => {
       assign(data.artifact_id, intent);

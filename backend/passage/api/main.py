@@ -20,6 +20,7 @@ from passage.persistence.database import make_engine
 from passage.persistence.models import ProjectRow
 from passage.settings import Settings
 
+from .datasets import router as datasets_router
 from .errors import error_response, install_handlers
 from .limits import RequestRateLimit
 from .live import router as live_router
@@ -52,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_handlers(app)
     app.include_router(router)
     app.include_router(live_router)
+    app.include_router(datasets_router)
     app.include_router(session_router)
     app.include_router(version_diff_router)
 
