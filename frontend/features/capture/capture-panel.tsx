@@ -103,12 +103,8 @@ function CaptureForm() {
     setSize([0, 0]);
     setProposal(null);
     setConfirmed(false);
-    if (
-      file &&
-      (file.size > 24 * 1024 * 1024 ||
-        !["image/png", "image/jpeg"].includes(file.type))
-    ) {
-      setStatus("Choose a PNG or JPEG of 24 MiB or less.");
+    if (file && !["image/png", "image/jpeg"].includes(file.type)) {
+      setStatus("Choose a PNG or JPEG.");
       return;
     }
     setImage(file ?? null);
@@ -157,6 +153,7 @@ function CaptureForm() {
         artifactSchema,
         undefined,
         { method: "POST", body: form },
+        null,
       );
       if (
         artifact.project_id !== selected ||

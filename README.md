@@ -37,6 +37,19 @@ Open [the workspace](http://localhost:3000) and select the created project. Each
 
 Use **Project overview** to create a live project, upload an IFC and supported documents, and choose the storey. Preflight shows model identities and coverage limitations. The job list opens successful imports in the twin and provides source review for ambiguous inputs. See the intake guide for CSV and XLSX layouts, datasheet labels and movement setup. [Project intake guide](docs/project-intake.md)
 
+## Import a project dataset
+
+Open **Datasets**, choose a project, and select **Import dataset**. Choose a folder to preserve its relative paths, or select individual files. Once the transfer completes, the worker catalogs the sources and builds their model and dependency views. The **Sources**, **Digital twin**, and **Dependencies** tabs share the same selection and evidence links.
+
+For a large local directory, the CLI saves a receipt so a repeated command can resume an interrupted transfer. The API and worker must be running.
+
+```bash
+python scripts/import_dataset.py /path/to/project-folder \
+  --name "S1 Project" --timezone Europe/Amsterdam --receipt var/s1-import.json
+```
+
+Use `--project PROJECT_UUID` for an existing project and `--api URL` for a different authorized API. Uploads have no default per-file byte cap. `PASSAGE_ARTIFACT_MAX_BYTES` sets a deployment-specific cap when needed. Unknown formats are preserved as original files. Available previews and geometry coverage depend on the source format. [Dataset formats and S1 provenance](docs/data-provenance.md#s1-project-dataset)
+
 ## Run the live Atlas workflow
 
 Run these commands from the root with the API and worker up. Seeding creates a fresh synthetic project, registers the original sources and runs the real IFC importer. Submitting the revised email creates a new project version and an analysis job.

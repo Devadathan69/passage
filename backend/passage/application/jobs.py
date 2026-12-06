@@ -38,8 +38,16 @@ from .commands import (
     ScenarioRunCommand,
     UpdateEventCommand,
 )
+from .datasets import OPERATION as DATASET_IMPORT
+from .datasets import process_dataset
 from .errors import PassageError, unavailable
-from .inputs import ImportReviewRequired, apply_import, read_artifact, rebind_baseline
+from .inputs import (
+    ImportReviewRequired,
+    apply_import,
+    read_artifact,
+    rebind_baseline,
+    verified_artifact_path,
+)
 from .queries import proof_basis, save_bundle
 from .verification import Check, check_requests, save_recovery
 from .workflow import Workflow, advance, check_version, invalid, safe_validation, with_event
@@ -200,7 +208,7 @@ def read_import_inputs(
             UUID(key): store.artifact(project, UUID(str(value))) for key, value in bindings.items()
         }
     for artifact in registered.values():
-        read_artifact(workflow.storage, artifact)
+        verified_artifact_path(workflow.storage, artifact)
     if baseline.kind != "DOCUMENT" or baseline.mime_type != "application/json":
         raise invalid("The baseline input must be a JSON snapshot artifact.", project)
     template = ProjectSnapshot.model_validate_json(read_artifact(workflow.storage, baseline))
@@ -249,6 +257,7 @@ def prepare_import(workflow: Workflow, claim: JobClaim, command: ImportCommand) 
             command.document_roles.get(item.artifact_id), 6,
         ))
     for artifact in artifacts:
+        role = command.document_roles.get(artifact.artifact_id)
         if artifact.kind == "IFC":
             file_options = {name: value for name, value in options.items() if name != "sheet"}
         elif artifact.mime_type == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
@@ -256,9 +265,12 @@ def prepare_import(workflow: Workflow, claim: JobClaim, command: ImportCommand) 
         else:
             file_options = {}
         try:
+            content = None if (
+                artifact.kind == "IFC" or role == "EVIDENCE"
+                or (artifact.kind == "SOURCE" and role is None)
+            ) else read_artifact(workflow.storage, artifact)
             result = apply_import(
-                snapshot, artifact, read_artifact(workflow.storage, artifact), file_options,
-                role=command.document_roles.get(artifact.artifact_id),
+                snapshot, artifact, content, file_options, role=role,
                 storage=workflow.storage, provider=configured_provider(workflow.settings),
             )
         except ImportReviewRequired as error:
@@ -528,7 +540,10 @@ def run_one(workflow: Workflow) -> bool:
 def _execute(workflow: Workflow, claim: JobClaim) -> None:
     start = perf_counter()
     try:
-        publish(workflow, claim, prepare_job(workflow, claim), start)
+        if claim.status.operation == DATASET_IMPORT:
+            process_dataset(workflow, claim, start)
+        else:
+            publish(workflow, claim, prepare_job(workflow, claim), start)
         return
     except ImportReviewRequired as exc:
         error = exc

@@ -833,7 +833,8 @@
             "SCHEDULE",
             "EMAIL",
             "PHOTO",
-            "COMPUTATION_TRACE"
+            "COMPUTATION_TRACE",
+            "SOURCE"
           ],
           "title": "Kind",
           "type": "string"
