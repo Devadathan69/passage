@@ -15,13 +15,11 @@ export default function Home() {
       </header>
       <section className="atlas-entry">
         <div>
-          <p className="eyebrow">Synthetic project · IFC4</p>
           <h2>
             <Box size={21} /> Project Atlas
           </h2>
           <p>
-            Trace the UPS move from receiving to the plant room and inspect the
-            planned partition.
+            Explore the synthetic UPS move, access closure, and dependency proof.
           </p>
         </div>
         <Link className="action-link" href="/twin?example=atlas">

@@ -129,7 +129,7 @@ export type Artifact = {
   "project_id": string;
   "world_version": number;
   "artifact_id": string;
-  "kind": "IFC" | "GLB" | "DOCUMENT" | "SCHEDULE" | "EMAIL" | "PHOTO" | "COMPUTATION_TRACE";
+  "kind": "IFC" | "GLB" | "DOCUMENT" | "SCHEDULE" | "EMAIL" | "PHOTO" | "COMPUTATION_TRACE" | "SOURCE";
   "file_name": string;
   "sha256": string;
   "mime_type": string;

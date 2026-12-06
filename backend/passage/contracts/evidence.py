@@ -62,7 +62,9 @@ EvidenceLocator = Annotated[
 
 class Artifact(ProjectScoped):
     artifact_id: UUID
-    kind: Literal["IFC", "GLB", "DOCUMENT", "SCHEDULE", "EMAIL", "PHOTO", "COMPUTATION_TRACE"]
+    kind: Literal[
+        "IFC", "GLB", "DOCUMENT", "SCHEDULE", "EMAIL", "PHOTO", "COMPUTATION_TRACE", "SOURCE"
+    ]
     file_name: NonEmpty
     sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     mime_type: NonEmpty

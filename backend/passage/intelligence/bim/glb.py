@@ -1,16 +1,27 @@
 """Encode tessellated metre meshes as a glTF 2.0 binary artifact without storage side effects."""
 
+from __future__ import annotations
+
 import json
 import struct
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
 import numpy as np
+from numpy.typing import ArrayLike
 
-from passage.contracts.geometry import TriangleMesh
+if TYPE_CHECKING:
+    from passage.contracts.geometry import TriangleMesh
 
 
 def glb_bytes(meshes: list[TriangleMesh]) -> bytes:
-    if not meshes:
-        raise ValueError("A GLB requires tessellated mesh geometry.")
+    return glb_mesh_bytes(
+        (mesh.node_id, str(mesh.entity_id), mesh.vertices_m, mesh.triangles) for mesh in meshes
+    )
+
+
+def glb_mesh_bytes(meshes: Iterable[tuple[str, str, ArrayLike, ArrayLike]]) -> bytes:
+    """Encode mesh identity and array-like positions and indices without copying to lists."""
     binary = bytearray()
     views, accessors, nodes, objects = [], [], [], []
 
@@ -31,10 +42,10 @@ def glb_bytes(meshes: list[TriangleMesh]) -> bytes:
         accessors.append(entry)
         return len(accessors) - 1
 
-    for mesh in meshes:
-        native = np.asarray(mesh.vertices_m)
+    for node_id, entity_id, vertices, triangles in meshes:
+        native = np.asarray(vertices)
         pos = np.column_stack((native[:, 0], native[:, 2], -native[:, 1])).astype("<f4")
-        idx = np.asarray(mesh.triangles)
+        idx = np.asarray(triangles)
         if idx.min() < 0 or idx.max() >= len(pos):
             raise ValueError("Triangle outside mesh vertex buffer.")
         position = accessor(pos, 5126, "VEC3", 34962)
@@ -42,11 +53,13 @@ def glb_bytes(meshes: list[TriangleMesh]) -> bytes:
         objects.append({"primitives": [{"attributes": {"POSITION": position}, "indices": indices}]})
         nodes.append(
             {
-                "name": mesh.node_id,
+                "name": node_id,
                 "mesh": len(objects) - 1,
-                "extras": {"entity_id": str(mesh.entity_id)},
+                "extras": {"entity_id": entity_id},
             }
         )
+    if not nodes:
+        raise ValueError("A GLB requires tessellated mesh geometry.")
     document = {
         "asset": {"version": "2.0", "generator": "PASSAGE IFC import"},
         "scene": 0,

@@ -1,23 +1,40 @@
 """Shared bounds and scoped traversal for native IFC discovery and conversion."""
 
 import hashlib
+import os
+import shutil
+from codecs import BOM_UTF8
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import ifcopenshell
-
-from passage.storage.validation import MAX_UPLOAD_BYTES
 
 MAX_PRODUCTS = 2000
 
 
 def open_ifc(path: Path, sha256: str, size_bytes: int):
     with path.open("rb") as stream:
-        raw = stream.read(MAX_UPLOAD_BYTES + 1)
-    if not raw or len(raw) > MAX_UPLOAD_BYTES or len(raw) != size_bytes:
-        raise ValueError("IFC size differs from the registered artifact or exceeds its limit.")
-    if hashlib.sha256(raw).hexdigest() != sha256:
-        raise ValueError("IFC content digest differs from the registered artifact.")
-    return ifcopenshell.file.from_string(raw.decode("utf-8-sig"))
+        if size_bytes <= 0 or os.fstat(stream.fileno()).st_size != size_bytes:
+            raise ValueError("IFC size differs from the registered artifact.")
+        if hashlib.file_digest(stream, "sha256").hexdigest() != sha256:
+            raise ValueError("IFC content digest differs from the registered artifact.")
+    return read_step_ifc(path)
+
+
+def read_step_ifc(path: Path, *, scratch_dir: Path | None = None):
+    """Load a STEP file lazily, including exports with an optional UTF-8 BOM."""
+    try:
+        with path.open("rb") as stream:
+            if stream.read(len(BOM_UTF8)) != BOM_UTF8:
+                return ifcopenshell.open(path, format=".ifc", lazy=True)
+            # The native reader requires the STEP header at byte zero.
+            with TemporaryDirectory(dir=scratch_dir) as directory:
+                normalized = Path(directory) / "model.ifc"
+                with normalized.open("wb") as output:
+                    shutil.copyfileobj(stream, output, length=1024 * 1024)
+                return ifcopenshell.open(normalized, format=".ifc", lazy=True)
+    except ifcopenshell.Error as exc:
+        raise ValueError("Unable to read the IFC STEP file.") from exc
 
 
 def storey_products(storey):

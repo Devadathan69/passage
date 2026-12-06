@@ -3,8 +3,6 @@
 	servers {
 		timeouts {
 			read_header 10s
-			read_body 60s
-			write 90s
 			idle 2m
 		}
 	}
@@ -17,9 +15,20 @@
 		Permissions-Policy "camera=(self), microphone=()"
 	}
 
+	# Let authenticated artifact transfers run at the client's available throughput.
+	@nonArtifactTransfer not path /api/v1/projects/*/artifacts /api/v1/projects/*/artifacts/* /api/v1/projects/*/datasets/*/sources/*/preview
+	request_body @nonArtifactTransfer {
+		read_timeout 60s
+		write_timeout 90s
+	}
+
 	@api path /api/v1 /api/v1/* /healthz /readyz /openapi.json /docs /redoc
 	handle @api {
-		request_body {
+		@nonUpload not {
+			method POST
+			path /api/v1/projects/*/artifacts
+		}
+		request_body @nonUpload {
 			max_size 33554432
 		}
 		reverse_proxy api:8000

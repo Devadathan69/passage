@@ -23,10 +23,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           >
             Skip to content
           </a>
-          <div className="mx-auto grid min-h-screen w-full grid-cols-[minmax(0,1fr)] lg:grid-cols-[16.75rem_minmax(0,1fr)]">
+          <div className="mx-auto grid min-h-screen w-full grid-cols-[minmax(0,1fr)] lg:grid-cols-[14.75rem_minmax(0,1fr)]">
             <aside className="min-w-0 border-b border-border bg-card lg:border-r lg:border-b-0">
               <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-5 lg:block lg:py-7">
-                <Link className="text-lg font-semibold tracking-[0.18em]" href="/">
+                <Link className="text-base font-semibold tracking-[0.12em]" href="/">
                   PASSAGE
                 </Link>
                 <div className="lg:hidden"><HealthStatus /></div>
@@ -38,7 +38,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 <p className="text-sm text-muted-foreground">The Living Reasoning Twin</p>
                 <HealthStatus />
               </header>
-              <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 lg:py-10" id="main">
+              <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 lg:py-8" id="main">
                 {children}
               </main>
             </div>

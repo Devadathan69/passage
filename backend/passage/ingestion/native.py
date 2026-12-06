@@ -83,7 +83,8 @@ def preflight_ifc(directory: Path) -> None:
     from passage.intelligence.bim.discovery import inspect_ifc
 
     request = json.loads((directory / "preflight.json").read_bytes())
-    result = inspect_ifc(directory / "source.ifc", **request)
+    source_path = Path(request.pop("source_path", directory / "source.ifc"))
+    result = inspect_ifc(source_path, **request)
     (directory / "result.json").write_text(result.model_dump_json(), encoding="utf-8")
 
 

@@ -40,3 +40,23 @@ python scripts/generic_smoke.py /path/to/Building-Architecture.ifc
 ```
 
 The local Compose check imported 17 canonical entities including two schedule activities, 15 IFC relationships and nine projected mesh elements. Preflight reported 13 typed properties. The GLB matched the registered SHA-256, and canonical IDs survived the second import. The selected floor omitted other modeled elements, so coverage remained view-only. This sample verifies identity, semantic and visual transfer. An independent motion outcome requires a separate source with verified collision coverage and equipment evidence.
+
+## S1 Project dataset
+
+S1 (Sixty5 / Building Field S1, Eindhoven) is the public dataset published by Stam en de Koning and the original authors. The local package contains design and engineering IFC models, drawings, Powerproject schedules, BIM agreements, site photographs, point clouds, meshes and other project sources. PASSAGE preserves original bytes and SHA-256 hashes and generates separate previews. The source files are kept in local artifact storage and are omitted from the repository. [S1 dataset and attribution](https://github.com/buildingsmart-community/Community-Sample-Test-Files/blob/main/IFC%202.3.0.1%20%28IFC%202x3%29/SDK%20-%20S1/README.md) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+| Source | Coverage |
+| --- | --- |
+| IFC STEP | Typed IFC relationships with STEP and GlobalId locators, available task dates, and selectable GLB previews. The viewer reports mesh omissions, failures and simplified bounds. |
+| Asta Powerproject SQLite | Activities, milestones and explicit links, with database record locators. Dates and native link codes retain their source conventions. A prior schedule remains a separate source. |
+| LAS and triangular OBJ | A bounded point sample or untextured mesh in the source's local frame. Registration of these sources with the IFC models requires further evidence. |
+| PDF, office documents, tables, text, images, video and ZIP containers | Format-specific excerpts, inline media or archive inventories when supported. The original remains downloadable. |
+| Other formats | Source bytes and available metadata for unsupported exports, including proprietary CAD and executable files. |
+
+The graph uses only supported source-declared relationships and labels cross-file identity suggestions as candidates. Identical source bytes and literal file references provide separate source links. IFC overlays require compatible declared roots and agreeing placement controls. Dataset projections are tied to the registered world version. Engineering feasibility and an approved project schedule still require the corresponding planning inputs and review.
+
+The design follows the published use of IFC-derived property graphs for integrating built-asset data. IFC geometry is tessellated by the pinned IfcOpenShell release, and PASSAGE records source locators alongside the graph. [Ramonell, Chacón and Posada, 2023](https://www.sciencedirect.com/science/article/pii/S0926580523003692) · [IfcOpenShell geometry processing](https://docs.ifcopenshell.org/ifcopenshell-python/geometry_processing.html)
+
+The complete local S1 run on December 3, 2026 registered 1,524 files (13,169,545,233 bytes) and finished its first extraction pass in 12 minutes 30 seconds after queuing. It indexed 360,693 source-scoped graph nodes and 703,150 relationships across 58 IFCs and the Powerproject sources. That run generated 58 IFC and three LAS previews. The Powerproject schedule contains 333 activities, four milestones and 331 links. The 4D IFC includes 384 dated tasks and 332 explicit sequence relations. The schedule database did not contain populated IFC object references, so it does not establish a matching link to the 4D model.
+
+A follow-up run of 12 registered S1 sources verified the final converters and frame checks. It generated all three OBJ previews and all three LAS previews, inspected both coordination containers, and rebuilt four IFC views. The architecture and façade shared 24 sampled placement controls that agreed within 1 mm. The structural IFC did not qualify for that overlay.

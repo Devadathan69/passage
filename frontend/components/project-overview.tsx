@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { ArrowRight, FolderKanban } from "lucide-react";
 import { useState } from "react";
 
@@ -56,6 +57,7 @@ function ProjectMetadata({ id }: { id: string }) {
           ))}
         </dl>
       </Card>
+      <Link className="action-link w-fit" href={`/datasets?project=${id}`}>Open dataset workspace <ArrowRight size={16} aria-hidden="true" /></Link>
       <ProjectIntake key={"sources-" + id} project={id} version={data.world_version} />
       <ProjectPlanning key={"planning-" + id} project={id} version={data.world_version} />
       <ProjectVersions key={`versions-${id}-${data.world_version}`} project={id} version={data.world_version} />
