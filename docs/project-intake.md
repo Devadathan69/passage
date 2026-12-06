@@ -2,6 +2,19 @@
 
 Start the Compose stack and open **Project overview**. Create a project in its IANA timezone, such as `Asia/Kolkata`. For a demo, mark the project synthetic. Upload sources, assign the import role for each file, and queue the selected batch. The project jobs panel shows actual worker status and opens the saved world version and result when a job succeeds.
 
+## Import a project dataset
+
+Open **Datasets**, choose a project, and select **Import dataset**. Choose a folder to preserve its relative paths, or select individual files. The worker catalogs the sources and builds their model and dependency views. The **Sources**, **Digital twin**, and **Dependencies** tabs share the same selection and evidence links.
+
+For a large folder, use the CLI with the API and worker running. The receipt lets you resume an interrupted transfer:
+
+```bash
+python scripts/import_dataset.py /path/to/project-folder \
+  --name "S1 Project" --timezone Europe/Amsterdam --receipt var/s1-import.json
+```
+
+Use `--project PROJECT_UUID` for an existing project or `--api URL` to select a different authorized API. Uploads have no default per-file byte cap; set `PASSAGE_ARTIFACT_MAX_BYTES` to impose one. Unknown formats are preserved as original files. Available previews and geometry coverage depend on the source format. See `docs/data-provenance.md` for dataset formats and S1 provenance.
+
 ## Model and identity
 
 PASSAGE inspects uncompressed IFC STEP files. Choose a storey, check the model candidates and read the limitations before import. PASSAGE uses exact, case-sensitive IFC GlobalIds within the project. A unique source tag or explicitly grounded alias can link a document to an active asset. Multiple matches or conflicting references wait for review. Asset names and model numbers alone cannot establish identity.
