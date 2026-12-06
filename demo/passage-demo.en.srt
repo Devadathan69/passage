@@ -1,0 +1,358 @@
+1
+00:00:00,140 --> 00:00:02,444
+The crew is set to finish the wall on time.
+
+2
+00:00:02,674 --> 00:00:05,338
+The power unit is due five days later.
+
+3
+00:00:05,568 --> 00:00:07,111
+There’s just one problem.
+
+4
+00:00:07,540 --> 00:00:09,976
+On delivery day, the room will be ready.
+
+5
+00:00:10,206 --> 00:00:11,535
+But look at the opening.
+
+6
+00:00:11,765 --> 00:00:13,423
+The cabinet won’t fit through.
+
+7
+00:00:13,840 --> 00:00:14,786
+Meet PASSAGE.
+
+8
+00:00:15,016 --> 00:00:19,726
+It puts the schedule inside the building, so
+teams can see a problem like this coming.
+
+9
+00:00:20,140 --> 00:00:23,112
+This is a real job in Eindhoven, in the Netherlands.
+
+10
+00:00:23,342 --> 00:00:28,927
+We picked one floor, its building model, six schedule
+entries, two drawings and three site photos.
+
+11
+00:00:29,340 --> 00:00:30,416
+Watch the import.
+
+12
+00:00:30,646 --> 00:00:34,773
+PASSAGE reads the building file and builds a floor you can turn and inspect.
+
+13
+00:00:35,003 --> 00:00:37,236
+Nobody redrew this building for the demo.
+
+14
+00:00:37,640 --> 00:00:39,155
+Select the concrete slab.
+
+15
+00:00:39,385 --> 00:00:43,491
+PASSAGE knows which floor it belongs to and which openings are cut into it.
+
+16
+00:00:43,721 --> 00:00:48,216
+Each connecting line comes from a relationship in the original building file.
+
+17
+00:00:49,540 --> 00:00:52,241
+Follow one of those lines and you’re back at the source.
+
+18
+00:00:52,471 --> 00:00:54,919
+The drawings and photos give the team context.
+
+19
+00:00:55,149 --> 00:00:59,719
+We matched the slab to its schedule entry by
+hand, using the floor and the type of work.
+
+20
+00:01:00,140 --> 00:01:01,333
+Look at these two crews.
+
+21
+00:01:01,563 --> 00:01:04,299
+Third-floor slab work finishes on Monday afternoon.
+
+22
+00:01:04,529 --> 00:01:07,287
+The ground-floor façade crew starts Tuesday morning.
+
+23
+00:01:07,517 --> 00:01:10,327
+The real schedule says the slab has to finish first.
+
+24
+00:01:10,740 --> 00:01:13,669
+Now try a change without touching the original plan.
+
+25
+00:01:13,899 --> 00:01:16,158
+Push the slab work back sixty-four hours.
+
+26
+00:01:16,388 --> 00:01:19,058
+The first sixteen use up the gap between crews.
+
+27
+00:01:19,288 --> 00:01:22,623
+That leaves forty-eight hours the original plan can’t absorb.
+
+28
+00:01:23,040 --> 00:01:24,102
+Follow the delay.
+
+29
+00:01:24,332 --> 00:01:30,264
+The façade crew needs a new start, and the test
+checkpoint after it moves from Thursday to Saturday.
+
+30
+00:01:30,494 --> 00:01:31,709
+That’s two days later.
+
+31
+00:01:32,140 --> 00:01:34,578
+The finding points back to the actual handoff.
+
+32
+00:01:34,808 --> 00:01:35,950
+The link is real.
+
+33
+00:01:36,180 --> 00:01:39,722
+The delay is our experiment, not something reported on site.
+
+34
+00:01:40,140 --> 00:01:42,125
+But what if nobody wrote down the link?
+
+35
+00:01:42,355 --> 00:01:45,514
+This is Atlas, a controlled data-center project.
+
+36
+00:01:45,744 --> 00:01:49,712
+A backup power unit needs to reach its room from the loading bay.
+
+37
+00:01:50,140 --> 00:01:52,007
+Look at the whole cabinet as it moves.
+
+38
+00:01:52,237 --> 00:01:54,366
+A line on the floor takes up no space.
+
+39
+00:01:54,596 --> 00:01:58,725
+A real cabinet needs room on both sides, even at the narrowest point.
+
+40
+00:01:59,140 --> 00:02:01,397
+Now the supplier moves the delivery date.
+
+41
+00:02:01,627 --> 00:02:03,423
+By then, the wall is in place.
+
+42
+00:02:03,653 --> 00:02:06,752
+The cabinet needs one metre forty, including clearance.
+
+43
+00:02:06,982 --> 00:02:09,275
+The opening is only ninety centimetres.
+
+44
+00:02:11,140 --> 00:02:17,250
+That difference creates a rule the schedule never mentioned:
+move the power unit inside before the wall goes up.
+
+45
+00:02:17,480 --> 00:02:22,192
+PASSAGE found the missing link by checking
+the shape of the building at two different times.
+
+46
+00:02:22,422 --> 00:02:24,711
+The schedule alone could not tell us that.
+
+47
+00:02:25,140 --> 00:02:26,546
+What should the team change?
+
+48
+00:02:26,776 --> 00:02:30,439
+Keep the current plan, and try two alternatives alongside it.
+
+49
+00:02:31,240 --> 00:02:34,244
+On the left, ask the supplier to deliver early.
+
+50
+00:02:34,474 --> 00:02:37,841
+The cabinet moves through while the opening is wide.
+
+51
+00:02:38,071 --> 00:02:42,500
+On the right, keep the later delivery but build the wall after the move.
+
+52
+00:02:44,140 --> 00:02:45,659
+Both plans work in the model.
+
+53
+00:02:45,889 --> 00:02:49,150
+Early delivery finishes the project on December eighteenth.
+
+54
+00:02:49,380 --> 00:02:51,995
+Postponing the wall takes until the twenty-fourth.
+
+55
+00:02:52,225 --> 00:02:54,273
+The team still decides what to approve.
+
+56
+00:02:55,140 --> 00:02:57,865
+A person or an agent can suggest a change.
+
+57
+00:02:58,095 --> 00:02:59,718
+PASSAGE works out the times.
+
+58
+00:02:59,948 --> 00:03:03,719
+A separate program, called Lean, checks whether those times really fit.
+
+59
+00:03:04,140 --> 00:03:09,615
+It checks how long the move takes, which jobs
+come first, and when the opening is available.
+
+60
+00:03:09,845 --> 00:03:12,136
+Here, Lean accepts the proposed plan.
+
+61
+00:03:13,140 --> 00:03:16,230
+Now add one millionth of a second to the finish.
+
+62
+00:03:16,460 --> 00:03:19,443
+Give the changed file a fresh matching checksum.
+
+63
+00:03:19,673 --> 00:03:21,356
+Run the same check again.
+
+64
+00:03:22,140 --> 00:03:23,210
+The file passes.
+
+65
+00:03:23,440 --> 00:03:24,442
+The plan fails.
+
+66
+00:03:24,672 --> 00:03:26,512
+The finish time no longer adds up.
+
+67
+00:03:26,742 --> 00:03:29,709
+Lean checks the rules we gave it, not safety on site.
+
+68
+00:03:30,140 --> 00:03:35,142
+A manager can also ask an AI agent why the façade crew needs a new start.
+
+69
+00:03:35,372 --> 00:03:36,937
+Here’s what our agent did.
+
+70
+00:03:37,340 --> 00:03:44,102
+It read the finding, traced the cause and opened two records:
+the original schedule row and our separate change note.
+
+71
+00:03:45,140 --> 00:03:46,910
+Then it retrieved the mathematical check.
+
+72
+00:03:47,140 --> 00:03:50,370
+All five requests went through an open interface called MCP.
+
+73
+00:03:50,600 --> 00:03:52,755
+This independent client is Amber-compatible.
+
+74
+00:03:53,140 --> 00:03:55,334
+Changes can come from the site, too.
+
+75
+00:03:55,564 --> 00:04:01,473
+In this separate lab test, marks in a generated
+image tell us where a crate has moved.
+
+76
+00:04:02,140 --> 00:04:06,327
+After review, the crate appears in its new position in the twin.
+
+77
+00:04:06,557 --> 00:04:09,737
+The route that worked a moment ago is now blocked.
+
+78
+00:04:10,140 --> 00:04:11,412
+How well did it work?
+
+79
+00:04:11,642 --> 00:04:13,649
+We tried openings with known answers.
+
+80
+00:04:13,879 --> 00:04:15,788
+PASSAGE got all forty-eight right.
+
+81
+00:04:16,018 --> 00:04:20,102
+A planner that follows only a dot let twenty-one blocked cases through.
+
+82
+00:04:20,540 --> 00:04:24,685
+Lean matched all sixty-four expected
+decisions, including the plans it should reject.
+
+83
+00:04:24,915 --> 00:04:28,257
+An independent agent also retrieved the evidence behind its answer.
+
+84
+00:04:29,140 --> 00:04:34,769
+For a construction team, that means seeing a problem the
+schedule missed and checking the alternatives before anyone acts.
+
+85
+00:04:35,140 --> 00:04:35,976
+See the site.
+
+86
+00:04:36,206 --> 00:04:37,785
+Understand the dependencies.
+
+87
+00:04:38,015 --> 00:04:39,629
+Check the plan before you build.
