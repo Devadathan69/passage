@@ -91,7 +91,7 @@ python scripts/replay_certificate.py certificate.json \
   --scenario "$SCENARIO_ID" --input-digest "$INPUT_DIGEST" --certificate-digest "$CERTIFICATE_DIGEST"
 ```
 
-Compose builds the version-pinned checker in a separate stage for Linux AMD64 or ARM64. The shared API, worker and MCP image contains the executable and Linux resource limiter. Production processes run as the existing unprivileged service user. Start with `docker compose up --build -d --wait`, run the live Atlas seed, submit and verify commands, then check the stored result over the independent MCP client. On other desktop operating systems use Compose for the resource-limited adapter. [Live Atlas instructions](../README.md#run-the-live-atlas-workflow)
+Compose builds the version-pinned checker in a separate stage for Linux AMD64 or ARM64. The shared API, worker and MCP image contains the executable and Linux resource limiter. Production processes run as the existing unprivileged service user. Start with `docker compose up --build -d --wait`, run the live Atlas seed, submit and verify commands in `docs/local-development.md`, then check the stored result over the independent MCP client. On other desktop operating systems use Compose for the resource-limited adapter.
 
 ```bash
 python scripts/mcp_smoke.py "$project_id" --job-id "$job_id" \

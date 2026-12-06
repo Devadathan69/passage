@@ -1,0 +1,8 @@
+# Keep production material local, including the IFC and mesh used for reproduction:
+# inputs/s1-structural-03.ifc and evidence/s1/storey.glb.
+/*
+!/.gitignore
+!/README.md
+!/passage-demo.mp4
+!/passage-demo.en.srt
+!/passage-demo-cover.png
