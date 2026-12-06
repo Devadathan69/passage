@@ -1,140 +1,45 @@
-# PASSAGE — The Living Reasoning Twin
+# PASSAGE
 
-PASSAGE joins site geometry, procurement, construction schedules, functional relationships and observations in one versioned world model. Its first case is finding hidden equipment move-in dependencies in Project Atlas. See [idea.md](idea.md) for the complete product specification and [TASKS.md](TASKS.md) for the developer plan.
+PASSAGE helps a construction planner answer a practical question: **if a delivery or a task slips, what can no longer happen as planned?** It reads the building model, schedule and supplier records together. A planner can see the affected work, open the source behind a finding and compare changes before deciding what to do.
 
-PASSAGE imports the authored Atlas IFC, persists source files and project versions, and serves the worker’s analysis over REST and MCP. Open **Project overview → Open Atlas twin** for the bundled synthetic replay and recovery comparisons. Use the live Atlas commands below to submit the revised supplier email and retrieve its recorded dependency proof. [Reasoning setup](docs/devadathan.md)
+Live site: https://passage.mathewjoseph.xyz/
 
-## Start locally
+Demo film (4 min 40 s, English captions): https://github.com/Devadathan69/passage/blob/ea0bd69/demo/passage-demo.mp4
 
-Use Docker with Compose v2 or newer. Run from the repository root. The services bind to loopback on the host. The default configuration uses synthetic local data and does not require an AI API key.
+## Project Atlas: will the cabinet still fit?
 
-**Windows PowerShell**
+In this synthetic project, a supplier moves the expected delivery of a UPS cabinet from 12 to 19 December. A partition is scheduled to close on 14 December. It narrows the opening from 1.6 m to 0.9 m; the cabinet needs 1.4 m, including clearance.
 
-```powershell
-Copy-Item .env.example .env
-docker compose up --build -d --wait
-$projectId = python scripts/smoke.py --web http://127.0.0.1:3000
-```
+![Atlas floor plan after the partition closes. The cabinet is on the near side and the site state reads “blocked in model.”](screenshots/atlas/04-route-blocked.png)
 
-**Linux or macOS**
+The planner can compare bringing the delivery forward with postponing the partition. The first option projects a finish on 18 December; the second, on 24 December. Neither changes the project schedule automatically.
 
-```bash
-cp .env.example .env
-docker compose up --build -d --wait
-project_id="$(python3 scripts/smoke.py --web http://127.0.0.1:3000)"
-```
+## S1 Eindhoven: what follows the slab work?
 
-Open [the workspace](http://localhost:3000) and select the created project. Each smoke run creates a fresh project UUID. No seed runs automatically. [Atlas sources](data/atlas/README.md) can be inspected without starting the stack.
+This example uses the structural model and schedule from Sixty5 in Eindhoven. Select a third-floor slab to see which storey contains it and where the openings came from in the original IFC file.
 
-| Surface | Local URL |
-| --- | --- |
-| Web | [http://localhost:3000](http://localhost:3000) |
-| FastAPI docs | [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) |
-| Liveness and readiness | [Liveness](http://127.0.0.1:8000/healthz), [readiness](http://127.0.0.1:8000/readyz) |
-| MCP (Streamable HTTP) | `http://127.0.0.1:8001/mcp` |
+![S1 third-floor slab highlighted in the 3D model. The inspector identifies IFC element 22174, its storey and its openings.](screenshots/s1/04-slab-and-openings.png)
 
-## Onboard a new project
+In the original schedule, façade setting-out starts 16 hours after the slab work finishes. In a **simulated 64-hour delay**, that gap is used up and setting-out shifts by 48 hours. The delay is an experiment, not a record of what happened on site.
 
-Use **Project overview** to create a live project, upload an IFC and supported documents, and choose the storey. Preflight shows model identities and coverage limitations. The job list opens successful imports in the twin and provides source review for ambiguous inputs. See the intake guide for CSV and XLSX layouts, datasheet labels and movement setup. [Project intake guide](docs/project-intake.md)
+![S1 temporal finding showing the recorded start, the later start allowed by the prerequisite and links to the supporting records.](screenshots/s1/07-delay-finding.png)
 
-## Run the live Atlas workflow
+The full screenshot gallery and source credits are in `screenshots/`.
 
-Run these commands from the root with the API and worker up. Seeding creates a fresh synthetic project, registers the original sources and runs the real IFC importer. Submitting the revised email creates a new project version and an analysis job.
+## Run locally
 
-**Linux or macOS**
-
-```bash
-project_id=$(python3 scripts/atlas_smoke.py seed)
-job_id=$(python3 scripts/atlas_smoke.py submit "$project_id")
-python3 scripts/atlas_smoke.py verify "$project_id" "$job_id"
-```
-
-**Windows PowerShell**
-
-```powershell
-$projectId = python scripts/atlas_smoke.py seed
-$jobId = python scripts/atlas_smoke.py submit $projectId
-python scripts/atlas_smoke.py verify $projectId $jobId
-```
-
-Select the seeded **Project Atlas** in the live workspace. The command output identifies the stored world version and proof. To check from a remote client, use `--api https://YOUR_HOST` before each subcommand and provide the principal's bearer token through `PASSAGE_ACCESS_TOKEN`.
-
-## Develop without containers
-
-Use Python 3.11 and Node.js 22 LTS (22.13 or later). Install PostgreSQL 18 locally and supply an empty database for `PASSAGE_DATABASE_URL`. The database in default Compose is private to its container network. Set `NEXT_PUBLIC_API_BASE_URL` before building a frontend for a different API address. The example settings and matching CORS origins are in [.env.example](.env.example).
-
-**Windows PowerShell**
-
-```powershell
-Copy-Item .env.example .env
-python -m venv backend/.venv
-$python = (Resolve-Path backend/.venv/Scripts/python.exe).Path
-& $python -m pip install --no-deps -r backend/requirements/dev.lock
-& $python -m pip check
-Push-Location backend
-& $python -m alembic upgrade head
-& $python -m uvicorn passage.api.main:app --reload --no-access-log
-```
-
-In a separate PowerShell from the repository root:
-
-```powershell
-Set-Location frontend
-npm.cmd ci
-npm.cmd run dev
-```
-
-**Linux or macOS**
+From the repository root, with Docker Compose v2 installed:
 
 ```bash
 cp .env.example .env
-python3.11 -m venv backend/.venv
-backend/.venv/bin/python -m pip install --no-deps -r backend/requirements/dev.lock
-backend/.venv/bin/python -m pip check
-cd backend
-.venv/bin/python -m alembic upgrade head
-.venv/bin/python -m uvicorn passage.api.main:app --reload --no-access-log
+docker compose up --build -d --wait
 ```
 
-In a separate shell from the repository root:
+On PowerShell, use `Copy-Item .env.example .env` for the first line. Open http://localhost:3000 and choose **Open Atlas twin** to explore the example. No model API key is needed.
 
-```bash
-cd frontend
-npm ci
-npm run dev
-```
+To import a project, submit the Atlas email or run the API, worker and MCP client separately, see `docs/local-development.md`.
 
-Run `python -m passage.worker` from `backend/` in the same virtual environment to process pending jobs.
+## Contributors
 
-## Check MCP with an independent client
-
-Use a project UUID created by the API. The committed client uses the official MCP Python SDK. Run it with the virtual environment Python from the repository root after installing the backend lock.
-
-```text
-python scripts/mcp_smoke.py PROJECT_UUID --job-id JOB_UUID --url http://127.0.0.1:8001/mcp
-python scripts/mcp_smoke.py PROJECT_UUID
-```
-
-The first form connects to the running HTTP process. The second launches the module over stdio using the same local database configuration. For an MCP host, set its command to the absolute Python virtual environment executable, args to `["-m", "passage.mcp"]` and working directory to the absolute `backend/` path. A Streamable HTTP client can connect to the local MCP URL above. Set `PASSAGE_ACCESS_TOKEN` to the client principal’s token for authenticated HTTP calls. The `--job-id` check compares the durable job and stored proof from REST and MCP. For a hosted target, set `--url https://YOUR_HOST/mcp --api https://YOUR_HOST`.
-
-### Run a model-driven investigation
-
-This Amber-compatible demo client discovers read tools through MCP and lets the configured Gemini model choose which to call. Set `PASSAGE_MODEL_PROVIDER=gemini`, `PASSAGE_GEMINI_MODEL` and `PASSAGE_GEMINI_API_KEY` in the client environment. Set `PASSAGE_ACCESS_TOKEN` for a scoped authenticated HTTP session. Use synthetic projects or data approved for the configured provider.
-
-```bash
-python scripts/agent_investigate.py "$project_id" 2 \
-  'What blocks the revised move, and which evidence supports the result?' \
-  --job-id "$job_id" --url http://127.0.0.1:8001/mcp
-```
-
-The world version is the requested published version. A pending import can create that version. Supply `--run-id` for a specific saved analysis run that was not obtained from the selected job, or `--recovery-id` for a recorded recovery result. The report includes tool calls, verified citations, the configured model and reported usage. Unavailable or contradictory records produce a scoped abstention. The client sends bounded tool summaries to the configured model and resolves evidence references through the authenticated MCP session.
-
-## Team and checks
-
-Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR. Mathew owns platform, persistence, MCP and hosting. Devadathan owns frontend, IFC, capture and computational reasoning. Both review [the v1.0 contracts](docs/contracts.md) and integration changes.
-
-The [architecture](docs/architecture.md), [deployment](docs/deployment.md), [evaluation](docs/evaluation.md) and [data provenance](docs/data-provenance.md) docs describe the development boundary. The Atlas smoke workflow defaults to the disabled model provider and reports the recorded model ID when present.
-
-## Inspect a formal verification
-
-Live Atlas analyses and hypothetical recovery evaluations store Lean-checked mathematical claims with their exact constraints, source evidence and assumptions. Open a live project's **Recovery** or **Findings** view to inspect a certificate. The local demonstration accepts a recovery schedule, changes one finish by a microsecond, and checks the damaged witness again. [Build, replay, benchmark and trust model](docs/formal-verification.md)
+- **Mathew Joseph** built the data ingestion and storage services, API and MCP integrations, background jobs and deployment. He also implemented the Lean checks for saved analysis and recovery results.
+- **Devadathan M R** built the 3D planning workspace, IFC model integration and Atlas example, including the checks for equipment access, task dependencies, schedule impact and recovery options.

@@ -16,7 +16,7 @@ Before submitting a PR, fetch `origin/main` and merge the integrated baseline in
 
 ## Backend and contracts
 
-From the root, use the virtual environment set up in the README. On Linux or macOS use `export PYTHONPATH=backend`. On PowerShell use `$env:PYTHONPATH = (Resolve-Path backend).Path`.
+From the root, use the virtual environment set up in `docs/local-development.md`. On Linux or macOS use `export PYTHONPATH=backend`. On PowerShell use `$env:PYTHONPATH = (Resolve-Path backend).Path`.
 
 ```text
 python -m ruff check --config backend/pyproject.toml backend scripts benchmarks
@@ -38,4 +38,4 @@ npm test
 npm run build
 ```
 
-From the root, run `docker compose config --quiet` and the REST and MCP smoke steps from the README. Use `npm.cmd` in Windows PowerShell if script execution policy blocks the npm shim.
+From the root, run `docker compose config --quiet` and the REST and MCP smoke steps in `docs/local-development.md`. Use `npm.cmd` in Windows PowerShell if script execution policy blocks the npm shim.

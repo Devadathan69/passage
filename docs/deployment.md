@@ -6,7 +6,7 @@ The stack uses PostgreSQL for project state, a named volume for immutable artifa
 
 Run `docker compose up --build -d --wait` from the root. Compose starts PostgreSQL and applies Alembic migrations before starting the application processes. The web, API and MCP ports are loopback-only. The named PostgreSQL and artifact volumes persist through `docker compose down`.
 
-Use `docker compose ps -a` for service status and `docker compose logs api worker mcp` for diagnostics. The [live Atlas workflow](../README.md#run-the-live-atlas-workflow) creates a fresh synthetic project each time, so it can be used without overwriting another project.
+Use `docker compose ps -a` for service status and `docker compose logs api worker mcp` for diagnostics. The live Atlas workflow in `docs/local-development.md` creates a fresh synthetic project each time, so it can be used without overwriting another project.
 
 ## Hosted deployment
 

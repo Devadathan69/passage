@@ -8,7 +8,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "PASSAGE", template: "%s | PASSAGE" },
-  description: "The Living Reasoning Twin",
+  description: "Compare building models, schedules and supplier updates to see what blocks construction work and which changes could keep it on track.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
