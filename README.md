@@ -24,7 +24,7 @@ In the original schedule, façade setting-out starts 16 hours after the slab wor
 
 ![S1 temporal finding showing the recorded start, the later start allowed by the prerequisite and links to the supporting records.](screenshots/s1/07-delay-finding.png)
 
-The full screenshot gallery and source credits are in `screenshots/`.
+Full gallery, printable walkthrough and source credits: https://github.com/Devadathan69/passage/tree/b00fe6a/screenshots
 
 ## Run locally
 
